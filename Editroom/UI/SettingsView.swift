@@ -599,6 +599,7 @@ private struct MagicSettings: View {
     @ObservedObject var model: EditorModel
     @ObservedObject var server = MCPServer.shared
     @ObservedObject var connect = AgentConnect.shared
+    @ObservedObject var openRouter = OpenRouterConfig.shared
     @AppStorage("magicEnabled") private var magicEnabled = true
     @AppStorage("magicShowWork") private var showWork = true
 
@@ -643,6 +644,8 @@ private struct MagicSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                OpenRouterSettingsSection(openRouter: openRouter)
+
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: "Editing from other apps")
                     ToggleRow(title: "Let AI apps edit in Editroom",
@@ -675,7 +678,10 @@ private struct MagicSettings: View {
           .padding(.horizontal, 24)
           .padding(.vertical, 16)
         }
-        .onAppear { connect.refresh() }
+        .onAppear {
+            connect.refresh()
+            openRouter.refreshKeyStatus()
+        }
         // Back from Claude or ChatGPT: see what changed.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             connect.refresh()
@@ -840,6 +846,131 @@ private struct AppRow: View {
             }
         case .failed:
             PillButton(title: "Try Again", prominent: true) { connect.connect(app) }
+        }
+    }
+}
+
+private struct OpenRouterSettingsSection: View {
+    @ObservedObject var openRouter: OpenRouterConfig
+    @State private var keyInput = ""
+    @State private var keyError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "OpenRouter")
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("API key").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                            Text(openRouter.hasAPIKey
+                                 ? "Stored in macOS Keychain. Enter a new key below to replace it."
+                                 : "Use Claude, GPT, Gemini and 300+ models in Magic without installing a CLI.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Theme.textDim)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        if openRouter.hasAPIKey {
+                            PillButton(title: "Remove", prominent: false, action: clearKey)
+                        } else {
+                            PillButton(title: "Get Key", prominent: false) {
+                                if let url = URL(string: "https://openrouter.ai/keys") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        SecureField(openRouter.hasAPIKey ? "Replace stored key…" : "sk-or-v1-…", text: $keyInput)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.text)
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.bg))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.stroke))
+                            .onSubmit(saveKey)
+                        PillButton(title: "Save", prominent: true, action: saveKey)
+                            .disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    if let keyError {
+                        Text(keyError)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color(hex: 0xE5735C))
+                    }
+                }
+                .padding(14)
+
+                Divider().overlay(Theme.stroke)
+
+                ToggleRow(title: "Web search",
+                          note: "Lets OpenRouter models search the web (for example, to find royalty-free music) via OpenRouter's web plugin.",
+                          isOn: $openRouter.webSearchEnabled, boxed: false)
+
+                Divider().overlay(Theme.stroke)
+
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Spend limit per run").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                        Text("Stops the tool loop once OpenRouter's reported cost reaches this cap, keeping edits made so far.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.textDim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Picker("", selection: $openRouter.budgetCap) {
+                        ForEach(OpenRouterConfig.budgetOptions, id: \.0) { value, label in
+                            Text(label).tag(value)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                .padding(14)
+
+                Divider().overlay(Theme.stroke)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Custom model").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text("Optional OpenRouter model ID (e.g. openrouter/auto) added to the Magic model picker.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                    TextField("e.g. openrouter/auto", text: $openRouter.customModel)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.bg))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.stroke))
+                }
+                .padding(14)
+            }
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+        }
+    }
+
+    private func saveKey() {
+        let trimmed = keyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            try openRouter.saveAPIKey(trimmed)
+            keyInput = ""
+            keyError = nil
+        } catch {
+            keyError = error.localizedDescription
+        }
+    }
+
+    private func clearKey() {
+        do {
+            try openRouter.clearAPIKey()
+            keyError = nil
+        } catch {
+            keyError = error.localizedDescription
         }
     }
 }

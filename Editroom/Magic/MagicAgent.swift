@@ -10,16 +10,29 @@ final class MagicAgent: ObservableObject {
     static let shared = MagicAgent()
 
     enum Kind: String, CaseIterable, Identifiable {
-        case claude, chatgpt
+        case claude, chatgpt, openrouter
         var id: String { rawValue }
-        var name: String { self == .claude ? "Claude" : "ChatGPT" }
+        var name: String {
+            switch self {
+            case .claude: "Claude"
+            case .chatgpt: "ChatGPT"
+            case .openrouter: "OpenRouter"
+            }
+        }
     }
 
     /// The Magic popover's tabs: an AI, or the built-in cut on this Mac.
     enum Tab: String, CaseIterable, Identifiable {
-        case claude, chatgpt, local
+        case claude, chatgpt, openrouter, local
         var id: String { rawValue }
-        var kind: Kind? { self == .claude ? .claude : self == .chatgpt ? .chatgpt : nil }
+        var kind: Kind? {
+            switch self {
+            case .claude: .claude
+            case .chatgpt: .chatgpt
+            case .openrouter: .openrouter
+            case .local: nil
+            }
+        }
         var name: String { kind?.name ?? "Local" }
     }
 
@@ -52,9 +65,11 @@ final class MagicAgent: ObservableObject {
     }
     /// The model and effort of the run in progress, for its note.
     private var runDetail = ""
+    private var runCost = 0.0
     private var lastSeconds = 0.0
 
     private var process: Process?
+    private var openRouterTask: Task<Void, Never>?
     private var stopped = false
     private var pending = Data()
     private var errorText = Data()
@@ -74,18 +89,27 @@ final class MagicAgent: ObservableObject {
     var available: [Kind] { Kind.allCases.filter { connected($0) && runnable($0) } }
 
     /// Connected in AI Agents (or from the Magic popover), with AI Agents on.
+    /// OpenRouter runs built-in with its Keychain API key and doesn't need external MCP access.
     func connected(_ kind: Kind) -> Bool {
-        let c = AgentConnect.shared
-        guard MCPServer.shared.enabled else { return false }
         switch kind {
-        case .claude: return c.states[.claude] == .connected || c.states[.claudeCode] == .connected
-        case .chatgpt: return c.states[.chatgpt] == .connected
+        case .openrouter: return OpenRouterConfig.shared.hasAPIKey
+        case .claude:
+            guard MCPServer.shared.enabled else { return false }
+            let c = AgentConnect.shared
+            return c.states[.claude] == .connected || c.states[.claudeCode] == .connected
+        case .chatgpt:
+            guard MCPServer.shared.enabled else { return false }
+            return AgentConnect.shared.states[.chatgpt] == .connected
         }
     }
 
-    /// The program Magic runs is on this Mac: Claude Code, or the Codex that comes with ChatGPT.
+    /// The program Magic runs is on this Mac: Claude Code, Codex, or the built-in OpenRouter client.
     func runnable(_ kind: Kind) -> Bool {
-        kind == .claude ? AgentConnect.shared.claudeCLI != nil : AgentConnect.shared.codexCLI != nil
+        switch kind {
+        case .claude: return AgentConnect.shared.claudeCLI != nil
+        case .chatgpt: return AgentConnect.shared.codexCLI != nil
+        case .openrouter: return OpenRouterConfig.shared.hasAPIKey
+        }
     }
 
     /// The app (or its program) is on this Mac at all.
@@ -93,6 +117,7 @@ final class MagicAgent: ObservableObject {
         switch kind {
         case .claude: return AgentConnect.appURL(AgentConnect.claudeBundleID) != nil || AgentConnect.shared.claudeCLI != nil
         case .chatgpt: return AgentConnect.chatgptBundleIDs.contains { AgentConnect.appURL($0) != nil } || AgentConnect.shared.codexCLI != nil
+        case .openrouter: return true
         }
     }
 
@@ -150,6 +175,20 @@ final class MagicAgent: ObservableObject {
                 return ModelOption(id: slug, name: name, efforts: efforts ?? ["low", "medium", "high", "xhigh"],
                                    defaultEffort: m?["default_reasoning_level"] as? String ?? "medium")
             }
+        case .openrouter:
+            let efforts = ["low", "medium", "high"]
+            var options = [
+                ModelOption(id: "anthropic/claude-sonnet-4.5", name: "Claude Sonnet 4.5", blurb: "Best edits", efforts: efforts),
+                ModelOption(id: "anthropic/claude-opus-4.5", name: "Claude Opus 4.5", blurb: "Most capable", efforts: efforts),
+                ModelOption(id: "openai/gpt-5", name: "GPT-5", blurb: "Fast", efforts: efforts),
+                ModelOption(id: "google/gemini-3.5-flash", name: "Gemini 3.5 Flash", blurb: "Long context", efforts: efforts),
+                ModelOption(id: "google/gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", blurb: "Fastest", efforts: efforts),
+            ]
+            let custom = OpenRouterConfig.shared.customModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !custom.isEmpty, !options.contains(where: { $0.id == custom }) {
+                options.insert(ModelOption(id: custom, name: custom, blurb: "Custom", efforts: efforts), at: 0)
+            }
+            return options
         }
     }
 
@@ -395,6 +434,10 @@ final class MagicAgent: ObservableObject {
 
     private func start(request: String, with kind: Kind, model: EditorModel, pointers given: MagicPointers?) {
         guard !running, !MagicShow.isRunning else { return }
+        if kind == .openrouter {
+            startOpenRouter(request: request, model: model, pointers: given)
+            return
+        }
         // Disconnected in AI Agents means Magic doesn't use it either.
         AgentConnect.shared.refresh()
         guard available.contains(kind) else {
@@ -413,6 +456,7 @@ final class MagicAgent: ObservableObject {
         running = true
         agent = kind
         note = nil
+        runCost = 0
         status = "\(kind.name) is starting"
         started = Date()
         runDetail = modelLabel(for: kind)
@@ -434,11 +478,97 @@ final class MagicAgent: ObservableObject {
         }
     }
 
+    private func startOpenRouter(request: String, model: EditorModel, pointers given: MagicPointers?) {
+        guard let apiKey = OpenRouterKeychain.load() else {
+            OpenRouterConfig.shared.refreshKeyStatus()
+            alert("OpenRouter API key needed", "Add your OpenRouter API key in Settings > Magic.")
+            return
+        }
+        self.model = model
+        let pointers = given ?? MagicPointers.now(model)
+        lastRun = (request, .openrouter, pointers)
+        model.pause()
+        stopped = false
+        running = true
+        agent = .openrouter
+        note = nil
+        runCost = 0
+        status = "OpenRouter is thinking"
+        started = Date()
+        runDetail = modelLabel(for: .openrouter)
+        let modelID = self.model(for: .openrouter)
+        let effortLevel = effort(for: .openrouter)
+        let webSearch = OpenRouterConfig.shared.webSearchEnabled
+        let budgetCap = OpenRouterConfig.shared.budgetCap
+        let brief = Self.brief(request: request, project: model.project, pointers: pointers)
+        log("MAGIC AI openrouter model=\(modelID) web=\(webSearch) cap=\(budgetCap) request \"\(request)\"")
+
+        let d = MCPDraft.open(model.project, model: model)
+        d.playhead = pointers.playhead
+        draft = d
+        let token = d.token
+        MagicThinking.begin(model: model, name: Kind.openrouter.name, color: MCPTools.color(for: "OpenRouter"))
+
+        openRouterTask = Task { [weak self] in
+            let result = await OpenRouterClient.run(
+                brief: brief,
+                modelID: modelID,
+                effort: effortLevel,
+                apiKey: apiKey,
+                webSearch: webSearch,
+                budgetCap: budgetCap,
+                draft: d,
+                onStatus: { [weak self] verb in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.draft?.token == token else { return }
+                        self.status = "OpenRouter is \(verb)"
+                    }
+                },
+                onTool: { [weak self] tool in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.draft?.token == token else { return }
+                        self.toolCalled(tool)
+                    }
+                }
+            )
+            guard let self, self.draft?.token == token else { return }
+            self.finishOpenRouter(result, budgetCap: budgetCap)
+        }
+    }
+
+    private func finishOpenRouter(_ result: OpenRouterClient.RunResult, budgetCap: Double) {
+        guard running, agent == .openrouter else { return }
+        let draft = self.draft
+        let edits = draft?.edits ?? []
+        let seconds = Date().timeIntervalSince(started)
+        lastSeconds = seconds
+        runCost = result.totalCost
+        done()
+        if stopped { return log("MAGIC AI openrouter stopped") }
+        log(String(format: "MAGIC AI openrouter finished in %.0fs, %d turns, %d tool calls, %d edits, cost=$%.4f, cap=%@; said: %@",
+                   seconds, result.turns, draft?.calls ?? 0, edits.count, result.totalCost,
+                   result.budgetReached ? "reached" : "ok", result.finalMessage))
+        if edits.isEmpty { MagicThinking.current?.end() }
+        if let error = result.error, edits.isEmpty {
+            log("MAGIC AI openrouter failure: \(error)")
+            return alert("OpenRouter couldn't make the edit", String(error.prefix(600)))
+        }
+        var said = result.finalMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.budgetReached {
+            let capText = String(format: "Reached the $%.2f spend limit.", budgetCap)
+            said = said.isEmpty ? capText : "\(said) \(capText)"
+        }
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        reveal(.openrouter, edits, said)
+    }
+
     /// Stops the AI (or, once it's finished, its edit from being played), with nothing changed.
     func stop() {
         MagicThinking.current?.end()
         stopped = true
         ready = nil
+        openRouterTask?.cancel()
+        openRouterTask = nil
         process?.terminate()
         if process == nil, running { done() }
     }
@@ -447,6 +577,7 @@ final class MagicAgent: ObservableObject {
         draft?.close()
         draft = nil
         process = nil
+        openRouterTask = nil
         running = false
         status = nil
         if startedServer, !MCPServer.shared.enabled { MCPServer.shared.stop() }
@@ -492,6 +623,8 @@ final class MagicAgent: ObservableObject {
         case .chatgpt:
             let out = await run(cli, ["login", "status"])
             return out.localizedCaseInsensitiveContains("logged in") && !out.localizedCaseInsensitiveContains("not logged in")
+        case .openrouter:
+            return OpenRouterKeychain.load() != nil
         }
     }
 
@@ -562,6 +695,8 @@ final class MagicAgent: ObservableObject {
             if !model(for: kind).isEmpty { p.arguments! += ["-m", model(for: kind)] }
             if !effort(for: kind).isEmpty { p.arguments! += ["-c", "model_reasoning_effort=\"\(effort(for: kind))\""] }
             p.arguments! += ["-"]
+        case .openrouter:
+            return
         }
         p.environment = Self.environment
         let input = Pipe(), output = Pipe(), errors = Pipe()
@@ -612,6 +747,7 @@ final class MagicAgent: ObservableObject {
             switch kind {
             case .claude: readClaude(json)
             case .chatgpt: readCodex(json)
+            case .openrouter: break
             }
         }
     }
@@ -777,7 +913,12 @@ final class MagicAgent: ObservableObject {
     }
 
     private var noteDetail: String {
-        "\(runDetail) · \(Int(lastSeconds.rounded()))s"
+        let secs = Int(lastSeconds.rounded())
+        if runCost > 0 {
+            let costStr = runCost < 0.01 ? String(format: "$%.3f", runCost) : String(format: "$%.2f", runCost)
+            return "\(runDetail) · \(costStr) · \(secs)s"
+        }
+        return "\(runDetail) · \(secs)s"
     }
 
     private func alert(_ title: String, _ text: String) {

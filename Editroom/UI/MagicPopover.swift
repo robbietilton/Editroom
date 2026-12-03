@@ -9,6 +9,7 @@ struct MagicPopover: View {
     @ObservedObject var ai: MagicAgent
     @ObservedObject var connections = AgentConnect.shared
     @ObservedObject var server = MCPServer.shared
+    @ObservedObject var openRouter = OpenRouterConfig.shared
     let close: () -> Void
 
     /// What they're typing: kept on MagicAgent, so closing the popover to look around doesn't lose it.
@@ -30,9 +31,12 @@ struct MagicPopover: View {
                 .padding(.top, 12)
         }
         .padding(14)
-        .frame(width: 380)
+        .frame(width: 420)
         .background(Theme.panel)
-        .onAppear { connections.refresh() }
+        .onAppear {
+            connections.refresh()
+            openRouter.refreshKeyStatus()
+        }
         .onChange(of: ai.available) { _, now in
             if let k = connecting, now.contains(k) {
                 justConnected = k
@@ -45,7 +49,14 @@ struct MagicPopover: View {
 
     @ViewBuilder private var content: some View {
         if let kind = ai.tab.kind {
-            if justConnected == kind {
+            if kind == .openrouter {
+                if !openRouter.hasAPIKey {
+                    OpenRouterSetup(openRouter: openRouter)
+                } else {
+                    PromptForm(model: model, ai: ai, kind: kind, request: $ai.prompt, hasEdit: hasEdit,
+                               manage: { close(); model.showAgents = true }) { go(kind) }
+                }
+            } else if justConnected == kind {
                 Centered(logo: AppLogo(kind: kind, size: 36), title: "\(kind.name) is connected",
                          text: kind == .claude ? "Tell it what to make. You can disconnect any time in AI Agents."
                                                : "Tell it what to make. To edit from the ChatGPT app as well, quit and reopen it once.") {
@@ -79,7 +90,7 @@ struct MagicPopover: View {
                         Text("No API key needed").font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
                     }
                 }
-                if case .failed(let why) = connections.states[app(for: kind)] {
+                if let agentApp = app(for: kind), case .failed(let why) = connections.states[agentApp] {
                     Text(why).font(.system(size: 11)).foregroundStyle(Color(hex: 0xE5735C)).frame(maxWidth: .infinity).padding(.top, 6)
                 }
             } else if !ai.runnable(kind) {
@@ -153,19 +164,20 @@ struct MagicPopover: View {
 
     // MARK: Actions
 
-    private func app(for kind: MagicAgent.Kind) -> AgentApp {
+    private func app(for kind: MagicAgent.Kind) -> AgentApp? {
         switch kind {
         case .chatgpt: .chatgpt
         // The Claude app's extension; Claude Code when there's no Claude app.
         case .claude: AgentConnect.appURL(AgentConnect.claudeBundleID) != nil ? .claude : .claudeCode
+        case .openrouter: nil
         }
     }
 
     private func connect(_ kind: MagicAgent.Kind) {
+        guard let app = app(for: kind) else { return }
         connecting = kind
         // Connecting an AI here means letting AI apps in.
         if !server.enabled { server.enabled = true }
-        let app = app(for: kind)
         if connections.states[app] == .connected {
             connections.refresh()
             justConnected = kind
@@ -185,7 +197,12 @@ struct MagicPopover: View {
 
     private func go(_ kind: MagicAgent.Kind) {
         close()
-        model.addMagicPrompt(request, tab: kind == .claude ? .claude : .chatgpt)
+        let tab: MagicAgent.Tab = switch kind {
+        case .claude: .claude
+        case .chatgpt: .chatgpt
+        case .openrouter: .openrouter
+        }
+        model.addMagicPrompt(request, tab: tab)
         ai.start(request: request, with: kind, model: model)
         request = ""
     }
@@ -225,7 +242,7 @@ private struct AITab: View {
                         .frame(width: 15, height: 15)
                         .offset(y: -1.5)
                 }
-                Text(tab.name).font(.system(size: 11.5, weight: .semibold))
+                Text(tab.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
             }
             .foregroundStyle(on || hovering ? Theme.text : Theme.textDim)
             .frame(maxWidth: .infinity)
@@ -246,9 +263,34 @@ struct AppLogo: View {
     let size: CGFloat
 
     private var icon: NSImage? {
-        let ids = kind == .claude ? [AgentConnect.claudeBundleID] : AgentConnect.chatgptBundleIDs
+        let ids: [String]
+        switch kind {
+        case .claude: ids = [AgentConnect.claudeBundleID]
+        case .chatgpt: ids = AgentConnect.chatgptBundleIDs
+        case .openrouter: return nil
+        }
         guard let url = ids.lazy.compactMap(AgentConnect.appURL).first else { return nil }
         return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
+    private var badgeFill: Color {
+        switch kind {
+        case .claude: Color(hex: 0xD97757)
+        case .chatgpt: Color(hex: 0xF2F2F0)
+        case .openrouter: Color(hex: 0x6467F2)
+        }
+    }
+
+    private var badgeSymbol: String {
+        switch kind {
+        case .claude: "asterisk"
+        case .chatgpt: "circle.dashed"
+        case .openrouter: "arrow.triangle.branch"
+        }
+    }
+
+    private var badgeInk: Color {
+        kind == .chatgpt ? .black : .white
     }
 
     var body: some View {
@@ -256,11 +298,61 @@ struct AppLogo: View {
             Image(nsImage: icon).resizable().interpolation(.high).frame(width: size, height: size)
         } else {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .fill(kind == .claude ? Color(hex: 0xD97757) : Color(hex: 0xF2F2F0))
+                .fill(badgeFill)
                 .frame(width: size, height: size)
-                .overlay(Image(systemName: kind == .claude ? "asterisk" : "circle.dashed")
+                .overlay(Image(systemName: badgeSymbol)
                     .font(.system(size: size * 0.5, weight: .bold))
-                    .foregroundStyle(kind == .claude ? .white : .black))
+                    .foregroundStyle(badgeInk))
+        }
+    }
+}
+
+/// Inline setup when the OpenRouter tab is selected without an API key in Keychain.
+private struct OpenRouterSetup: View {
+    @ObservedObject var openRouter: OpenRouterConfig
+    @State private var keyInput = ""
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Centered(logo: AppLogo(kind: .openrouter, size: 36), title: "Connect OpenRouter",
+                 text: "Use Claude, GPT, Gemini and more directly with your OpenRouter API key. Saved in macOS Keychain.") {
+            VStack(spacing: 8) {
+                SecureField("sk-or-v1-…", text: $keyInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.stroke))
+                    .onSubmit(save)
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color(hex: 0xE5735C))
+                }
+                HStack(spacing: 8) {
+                    PillButton(title: "Get API Key", prominent: false) {
+                        if let url = URL(string: "https://openrouter.ai/keys") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    PillButton(title: "Save Key", prominent: true, action: save)
+                        .disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let trimmed = keyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            try openRouter.saveAPIKey(trimmed)
+            keyInput = ""
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -298,6 +390,7 @@ private struct Centered<Buttons: View>: View {
 private struct PromptForm: View {
     @ObservedObject var model: EditorModel
     @ObservedObject var ai: MagicAgent
+    @ObservedObject private var openRouter = OpenRouterConfig.shared
     let kind: MagicAgent.Kind
     @Binding var request: String
     let hasEdit: Bool
@@ -365,7 +458,7 @@ private struct PromptForm: View {
                         ModelChip(ai: ai, kind: kind, manage: manage)
                         EffortChip(ai: ai, kind: kind)
                     }
-                    PlanNote(text: "Uses your \(kind.name) plan")
+                    PlanNote(text: kind == .openrouter ? openRouter.planSummary : "Uses your \(kind.name) plan")
                 }
                 Spacer()
                 PillButton(title: "Make it", prominent: true, action: go)
@@ -996,7 +1089,9 @@ private struct EffortChip: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("How hard \(kind.name) thinks: higher is slower and uses more of your plan")
+        .help(kind == .openrouter
+              ? "How hard OpenRouter's model thinks: higher is slower and costs more"
+              : "How hard \(kind.name) thinks: higher is slower and uses more of your plan")
     }
 }
 
