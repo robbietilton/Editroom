@@ -158,7 +158,7 @@ final class OpenRouterConfig: ObservableObject {
 /// plugin (`plugins: [{ "id": "web" }]`), and tracks `usage.cost` across turns against a budget cap.
 enum OpenRouterClient {
     static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
-    static let referer = "https://github.com/robbietilton/Editroom"
+    static let referer = "https://robbietilton.com/editroom"
     static let appTitle = "Editroom"
     static let maxTurns = 60
 
@@ -415,7 +415,7 @@ enum OpenRouterClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue(referer, forHTTPHeaderField: "HTTP-Referer")
-        request.setValue(appTitle, forHTTPHeaderField: "X-Title")
+        request.setValue(appTitle, forHTTPHeaderField: "X-OpenRouter-Title")
         request.httpBody = requestBody
 
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
