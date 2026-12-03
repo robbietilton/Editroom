@@ -1203,6 +1203,11 @@ final class TimelineCanvas: NSView {
                 for pct in [25, 50, 100, 200, 400, 800, 1600, 3000] {
                     sub.addItem(ActionItem("\(pct)%", checked: abs(h.clip.speed * 100 - Double(pct)) < 0.5) { model.setSpeed(Double(pct) / 100) })
                 }
+                sub.addItem(.separator())
+                sub.addItem(ActionItem("Custom Speed…") {
+                    let editor = ClipSpeedEditor(speed: h.clip.speed)
+                    if let value = editor.run() { model.setSpeed(value) }
+                })
                 speed.submenu = sub
                 menu.addItem(speed)
             }
