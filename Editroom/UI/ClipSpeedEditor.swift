@@ -5,7 +5,7 @@ import AppKit
 final class ClipSpeedEditor: NSObject, NSTextFieldDelegate {
     private let alert = EditroomAlert()
     private let field = NSTextField()
-    private let stepper = NSStepper()
+    private let stepper = SpeedStepper()
     private let bounds = 5...10000
 
     init(speed: Double) {
@@ -53,5 +53,26 @@ final class ClipSpeedEditor: NSObject, NSTextFieldDelegate {
     func run() -> Double? {
         guard alert.runModal() == .alertFirstButtonReturn, let percent else { return nil }
         return Double(percent) / 100
+    }
+}
+
+// A mouse-wheel notch or a short trackpad drag changes just one percentage point.
+private final class SpeedStepper: NSStepper {
+    private var remainder: CGFloat = 0
+
+    override func scrollWheel(with event: NSEvent) {
+        guard event.momentumPhase.isEmpty else { return }
+        if event.phase == .began { remainder = 0 }
+        let steps: Int
+        if event.hasPreciseScrollingDeltas {
+            remainder += event.scrollingDeltaY
+            steps = Int(remainder / 12)
+            remainder -= CGFloat(steps) * 12
+        } else {
+            steps = event.scrollingDeltaY == 0 ? 0 : (event.scrollingDeltaY > 0 ? 1 : -1)
+        }
+        guard steps != 0 else { return }
+        doubleValue = max(minValue, min(maxValue, doubleValue + Double(steps)))
+        sendAction(action, to: target)
     }
 }
