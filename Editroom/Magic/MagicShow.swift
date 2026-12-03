@@ -218,7 +218,7 @@ final class MagicShow: NSObject {
         state.busy = true
         state.status = nil
         // The thinking show while it studies the clips (one already running, for a request being read, carries on).
-        let thinking = MagicThinking.current ?? MagicThinking.begin(model: model, name: "Local", color: NSColor(white: 0.95, alpha: 1))
+        let thinking = MagicThinking.current ?? MagicThinking.begin(model: model, name: L10n.text("Local"), color: NSColor(white: 0.95, alpha: 1))
         thinking?.look()
         let visualIDs = Set(visuals.map(\.id))
         let run = runID
@@ -265,7 +265,7 @@ final class MagicShow: NSObject {
             MagicThinking.current?.analyze(assets: visualIDs)
             let found = await analyze(visuals, song: song) { done, total in
                 guard run == runID else { return }
-                state.status = done < total ? "Analyzing \(done) of \(total)" : nil
+                state.status = done < total ? L10n.text("Analyzing {0} of {1}", ["\(done)", "\(total)"]) : nil
             }
             // Stopped meanwhile: nothing to do.
             guard run == runID else { return }

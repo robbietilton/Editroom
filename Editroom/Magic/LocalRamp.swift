@@ -19,11 +19,11 @@ enum LocalRamp {
     static func plan(request: String, pointers ptr: MagicPointers, project p: Project) -> LocalPointed.Outcome {
         let t = request.lowercased()
         guard let track = p.videoTracks.first(where: { tr in p.clips.contains { $0.trackID == tr.id && $0.kind == .video } }) else {
-            return LocalPointed.Outcome(said: "There are no video shots on the timeline.")
+            return LocalPointed.Outcome(said: L10n.text("There are no video shots on the timeline."))
         }
         let shots = p.clips.filter { $0.trackID == track.id && $0.kind == .video && $0.playsSource && !p.isLocked($0.trackID) }
             .sorted { $0.start < $1.start }
-        guard !shots.isEmpty else { return LocalPointed.Outcome(said: "The main video track is locked, so nothing was changed.") }
+        guard !shots.isEmpty else { return LocalPointed.Outcome(said: L10n.text("The main video track is locked, so nothing was changed.")) }
         // Pointed at: @clip names and selected clips.
         let found = MagicMention.find(in: request, media: p.assets, clips: MagicMention.clipLabels(p))
         var pointed = Set(found.compactMap { m -> UUID? in if case .clip(let id) = m.mention { return id } else { return nil } })
@@ -50,7 +50,7 @@ enum LocalRamp {
                     q.setRamp(ids: ids, speed: now.speed, points: points, start: fast, end: fast)
                 })
             }
-            guard !edits.isEmpty else { return LocalPointed.Outcome(said: "There are no cuts between shots to ramp into.") }
+            guard !edits.isEmpty else { return LocalPointed.Outcome(said: L10n.text("There are no cuts between shots to ramp into.")) }
             return LocalPointed.Outcome(plan: MCPDraft.plan(base: p, edits: edits),
                                         said: String(format: "Ramped up to %d%% into %d cut%@ and back down out of %@.",
                                                      Int((fast * 100).rounded()), cuts, cuts == 1 ? "" : "s", cuts == 1 ? "it" : "them"))

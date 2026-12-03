@@ -85,3 +85,22 @@ They need, all kept outside this repository:
 MIT — see [LICENSE](LICENSE).
 
 Editroom includes [FFmpeg](https://ffmpeg.org) 9.1, licensed under the GNU LGPL 2.1 or later, which it runs as a separate program to open formats macOS can't. See [Vendor/ffmpeg](Vendor/ffmpeg/README.md) for its source and build options. Updates are handled by [Sparkle](https://sparkle-project.org) (MIT).
+
+## Interface language packs
+
+Settings → General → Language selects the interface language. The default follows the Mac's preferred languages. Simplified Chinese is included. Reopen Editroom after selecting or importing a pack. This setting is separate from the speech language used for transcription.
+
+Import a UTF-8 JSON file using **Import Language Pack…**. Editroom keeps a copy in `~/Library/Application Support/Editroom/Language Packs/`, outside the application bundle, so replacing the app does not remove it. Imported entries override bundled translations for the same language. Missing entries use the bundled translation or the English source. Newly added or renamed labels may need new translations.
+
+```json
+{
+  "language": "zh-Hans",
+  "name": "简体中文",
+  "strings": {
+    "Import Media…": "导入媒体…",
+    "Couldn't open {0}.": "无法打开“{0}”。"
+  }
+}
+```
+
+Keys are English UI strings at localization call sites. Numbered placeholders refer to values supplied by the editor and may be reordered. Packs contain text only. See [the bundled pack](Editroom/Resources/Editroom-zh-Hans.json) for more examples.

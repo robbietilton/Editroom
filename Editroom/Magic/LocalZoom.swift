@@ -23,7 +23,7 @@ enum LocalZoom {
             if let top = order.lazy.compactMap({ id in under.first { $0.trackID == id } }).first { targets = [top] }
         }
         guard !targets.isEmpty else {
-            return LocalPointed.Outcome(said: "Select a clip, or put the playhead on one, to zoom.")
+            return LocalPointed.Outcome(said: L10n.text("Select a clip, or put the playhead on one, to zoom."))
         }
 
         let off = [" remove", " take off", " turn off", " no zoom", " without zoom", " stop zoom", " get rid of", " undo the zoom"].contains { t.contains($0) }

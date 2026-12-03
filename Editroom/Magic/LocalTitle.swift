@@ -43,7 +43,7 @@ enum LocalTitle {
     static func plan(request: String, playhead: Double, project p: Project) -> LocalPointed.Outcome {
         let edit = p.clips.filter { $0.kind == .video || $0.kind == .image }
         guard let first = edit.map(\.start).min(), let last = edit.map(\.end).max() else {
-            return LocalPointed.Outcome(said: "There's no edit on the timeline to put a title on.")
+            return LocalPointed.Outcome(said: L10n.text("There's no edit on the timeline to put a title on."))
         }
         let where_ = spot(request, fps: p.fps)
         let length = min(3, max(1, (last - first) * 0.25))
@@ -83,6 +83,6 @@ enum LocalTitle {
         case .playhead: "at the playhead"
         case .at: "at " + MagicMention.clock(start)
         }
-        return LocalPointed.Outcome(plan: MCPDraft.plan(base: p, edits: edits), said: "Added a title, \u{201C}\(words)\u{201D}, \(place).")
+        return LocalPointed.Outcome(plan: MCPDraft.plan(base: p, edits: edits), said: L10n.text("Added a title, \\u{201C}{0}\\u{201D}, {1}.", ["\(words)", "\(place)"]))
     }
 }

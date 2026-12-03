@@ -1001,10 +1001,10 @@ final class TimelineCanvas: NSView {
                     model.engine.showStill(still, orientation: rt.orientation, time: shown)
                 }
             }
-            model.sourcePreview.label(asset, at: shown, note: left ? "In" : "Out")
+            model.sourcePreview.label(asset, at: shown, note: left ? L10n.text("In") : L10n.text("Out"))
         } else {
             lastTrimPreview = nil
-            model.sourcePreview.show(asset, at: shown, media: model.media, note: left ? "In" : "Out")
+            model.sourcePreview.show(asset, at: shown, media: model.media, note: left ? L10n.text("In") : L10n.text("Out"))
         }
     }
 
@@ -1172,32 +1172,32 @@ final class TimelineCanvas: NSView {
         if inCaptionRow(p) {
             if let b = captionHit(at: p) {
                 if !model.captionSelection.contains(b.id) { model.selectCaptions([b.id]) }
-                menu.addItem(ActionItem("Edit Caption") {
+                menu.addItem(ActionItem(L10n.text("Edit Caption")) {
                     model.seek(to: (b.start + b.end) / 2)
                     model.captionEditRequest = b.id
                 })
-                menu.addItem(ActionItem(model.captionSelection.count > 1 ? "Delete Captions" : "Delete Caption") { model.deleteSelectedCaptions() })
-                menu.addItem(ActionItem("Remove Captions from Clip") { model.removeCaptions(from: [b.clipID]) })
+                menu.addItem(ActionItem(model.captionSelection.count > 1 ? L10n.text("Delete Captions") : L10n.text("Delete Caption")) { model.deleteSelectedCaptions() })
+                menu.addItem(ActionItem(L10n.text("Remove Captions from Clip")) { model.removeCaptions(from: [b.clipID]) })
                 menu.addItem(.separator())
             }
             let hidden = model.project.captions?.hidden ?? false
-            menu.addItem(ActionItem(hidden ? "Show Captions" : "Hide Captions") { model.setCaptionsHidden(!hidden) })
-            menu.addItem(ActionItem("Delete Caption Track") { model.removeCaptionTrack() })
+            menu.addItem(ActionItem(hidden ? L10n.text("Show Captions") : L10n.text("Hide Captions")) { model.setCaptionsHidden(!hidden) })
+            menu.addItem(ActionItem(L10n.text("Delete Caption Track")) { model.removeCaptionTrack() })
             return menu
         }
 
         if let h = hit(at: p) {
             if !model.selection.contains(h.clip.id) { model.selection = model.project.linked([h.clip.id]) }
             let t = model.playhead
-            menu.addItem(ActionItem("Split at Playhead", enabled: t > h.clip.start && t < h.clip.end) { model.splitAtPlayhead() })
-            menu.addItem(ActionItem("Detach Audio", enabled: model.selectionIsLinked) { model.detachAudio() })
-            menu.addItem(ActionItem("Reveal in Media", enabled: h.clip.assetID.flatMap { model.project.asset($0) } != nil) { model.revealInMedia(h.clip.id) })
+            menu.addItem(ActionItem(L10n.text("Split at Playhead"), enabled: t > h.clip.start && t < h.clip.end) { model.splitAtPlayhead() })
+            menu.addItem(ActionItem(L10n.text("Detach Audio"), enabled: model.selectionIsLinked) { model.detachAudio() })
+            menu.addItem(ActionItem(L10n.text("Reveal in Media"), enabled: h.clip.assetID.flatMap { model.project.asset($0) } != nil) { model.revealInMedia(h.clip.id) })
             if h.clip.kind.usesSource {
-                menu.addItem(ActionItem("Freeze Frame at Playhead", enabled: h.clip.kind == .video && !h.clip.isFreeze && t >= h.clip.start && t < h.clip.end) { model.freezeFrame() })
-                menu.addItem(ActionItem(!h.clip.isReversed ? "Reverse" : "Play Forwards", enabled: !h.clip.isFreeze) { model.reverseSelection() })
+                menu.addItem(ActionItem(L10n.text("Freeze Frame at Playhead"), enabled: h.clip.kind == .video && !h.clip.isFreeze && t >= h.clip.start && t < h.clip.end) { model.freezeFrame() })
+                menu.addItem(ActionItem(!h.clip.isReversed ? L10n.text("Reverse") : L10n.text("Play Forwards"), enabled: !h.clip.isFreeze) { model.reverseSelection() })
             }
             if h.clip.playsSource {
-                let speed = NSMenuItem(title: "Speed", action: nil, keyEquivalent: "")
+                let speed = NSMenuItem(title: L10n.text("Speed"), action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 sub.autoenablesItems = false
                 for pct in [25, 50, 100, 200, 400, 800, 1600, 3000] {
@@ -1213,7 +1213,7 @@ final class TimelineCanvas: NSView {
                     let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
                     let sub = NSMenu()
                     sub.autoenablesItems = false
-                    sub.addItem(ActionItem("None", checked: clip.transitionIn == nil) { model.setTransition(into: clip.id, nil) })
+                    sub.addItem(ActionItem(L10n.text("None"), checked: clip.transitionIn == nil) { model.setTransition(into: clip.id, nil) })
                     sub.addItem(.separator())
                     for kind in TransitionKind.allCases {
                         sub.addItem(ActionItem(kind.label, checked: clip.transitionIn?.kind == kind) {
@@ -1225,22 +1225,22 @@ final class TimelineCanvas: NSView {
                     item.submenu = sub
                     return item
                 }
-                if project.previous(touching: h.clip) != nil { menu.addItem(transitionMenu("Transition In", into: h.clip)) }
-                if let next = project.next(touching: h.clip) { menu.addItem(transitionMenu("Transition Out", into: next)) }
+                if project.previous(touching: h.clip) != nil { menu.addItem(transitionMenu(L10n.text("Transition In"), into: h.clip)) }
+                if let next = project.next(touching: h.clip) { menu.addItem(transitionMenu(L10n.text("Transition Out"), into: next)) }
             }
             if h.clip.kind == .audio {
-                menu.addItem(ActionItem("Even Out Levels") { model.evenOutLevels() })
+                menu.addItem(ActionItem(L10n.text("Even Out Levels")) { model.evenOutLevels() })
             }
             // Captions from what's said in the clip's sound.
             if !model.project.captionTargets(model.selection).isEmpty {
                 if model.hasCaptions(model.selection) {
-                    menu.addItem(ActionItem("Remove Captions") { model.removeCaptions() })
+                    menu.addItem(ActionItem(L10n.text("Remove Captions")) { model.removeCaptions() })
                 } else {
-                    menu.addItem(ActionItem("Add Captions", enabled: Transcripts.available) { model.addCaptions() })
+                    menu.addItem(ActionItem(L10n.text("Add Captions"), enabled: Transcripts.available) { model.addCaptions() })
                 }
             }
             if h.clip.fadeIn > 0 || h.clip.fadeOut > 0 {
-                menu.addItem(ActionItem("Remove Fades") {
+                menu.addItem(ActionItem(L10n.text("Remove Fades")) {
                     let ids = model.selection
                     model.mutate { proj in
                         for i in proj.clips.indices where ids.contains(proj.clips[i].id) {
@@ -1253,35 +1253,35 @@ final class TimelineCanvas: NSView {
             // Everything about the clip, then just its grade (Color, Hue/Saturation and Levels).
             menu.addItem(.separator())
             let groups = Set(model.project.clips.filter { model.selection.contains($0.id) }.map { $0.linkID ?? $0.id }).count
-            menu.addItem(ActionItem("Copy Properties", enabled: model.canCopyProperties) { model.copyProperties() })
-            menu.addItem(ActionItem(groups > 1 ? "Paste Properties to \(groups) Clips" : "Paste Properties", enabled: model.canPasteProperties) { model.pasteProperties() })
+            menu.addItem(ActionItem(L10n.text("Copy Properties"), enabled: model.canCopyProperties) { model.copyProperties() })
+            menu.addItem(ActionItem(groups > 1 ? L10n.text("Paste Properties to {0} Clips", ["\(groups)"]) : L10n.text("Paste Properties"), enabled: model.canPasteProperties) { model.pasteProperties() })
             if h.clip.kind != .audio {
-                menu.addItem(ActionItem("Copy Grade", enabled: model.canCopyGrade) { model.copyGrade() })
+                menu.addItem(ActionItem(L10n.text("Copy Grade"), enabled: model.canCopyGrade) { model.copyGrade() })
                 let count = model.project.clips.filter { model.selection.contains($0.id) && $0.kind != .audio }.count
-                menu.addItem(ActionItem(count > 1 ? "Paste Grade to \(count) Clips" : "Paste Grade", enabled: model.canPasteGrade) { model.pasteGrade() })
+                menu.addItem(ActionItem(count > 1 ? L10n.text("Paste Grade to {0} Clips", ["\(count)"]) : L10n.text("Paste Grade"), enabled: model.canPasteGrade) { model.pasteGrade() })
             }
             if h.clip.kind == .video, let asset = model.project.asset(h.clip.assetID ?? UUID()) {
                 menu.addItem(.separator())
-                menu.addItem(ActionItem("Match Sequence to Clip", enabled: !model.sequenceMatches(asset)) { model.matchSequence(to: asset) })
+                menu.addItem(ActionItem(L10n.text("Match Sequence to Clip"), enabled: !model.sequenceMatches(asset)) { model.matchSequence(to: asset) })
             }
             menu.addItem(.separator())
-            menu.addItem(ActionItem("Delete") { model.deleteSelection() })
-            menu.addItem(ActionItem("Ripple Delete") { model.deleteSelection(ripple: true) })
+            menu.addItem(ActionItem(L10n.text("Delete")) { model.deleteSelection() })
+            menu.addItem(ActionItem(L10n.text("Ripple Delete")) { model.deleteSelection(ripple: true) })
         } else {
             // Empty space on a track: offer to close the gap here, or every gap on the track.
             if case .track(let track, _) = lane(atY: p.y), !track.locked {
                 let t = time(atX: p.x)
-                menu.addItem(ActionItem("Delete Gap", enabled: model.project.gap(on: track.id, at: t) != nil) {
+                menu.addItem(ActionItem(L10n.text("Delete Gap"), enabled: model.project.gap(on: track.id, at: t) != nil) {
                     model.deleteGap(on: track.id, at: t)
                 })
-                menu.addItem(ActionItem("Close All Gaps on Track") { model.closeAllGaps(on: [track.id]) })
+                menu.addItem(ActionItem(L10n.text("Close All Gaps on Track")) { model.closeAllGaps(on: [track.id]) })
                 menu.addItem(.separator())
             }
-            menu.addItem(ActionItem("Add Video Track") { model.addTrack(.video) })
-            menu.addItem(ActionItem("Add Audio Track") { model.addTrack(.audio) })
+            menu.addItem(ActionItem(L10n.text("Add Video Track")) { model.addTrack(.video) })
+            menu.addItem(ActionItem(L10n.text("Add Audio Track")) { model.addTrack(.audio) })
             if case .track(let track, _) = lane(atY: p.y), model.project.tracks(track.kind).count > 1 {
                 menu.addItem(.separator())
-                menu.addItem(ActionItem("Delete Track") { model.removeTrack(track.id) })
+                menu.addItem(ActionItem(L10n.text("Delete Track")) { model.removeTrack(track.id) })
             }
         }
         return menu
@@ -1366,7 +1366,7 @@ final class TimelineCanvas: NSView {
             let files = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
             fileGhostLabel = files.first.map { f in
                 let name = f.deletingPathExtension().lastPathComponent
-                return files.count > 1 ? "\(name) + \(files.count - 1) more" : name
+                return files.count > 1 ? L10n.text("{0} + {1} more", ["\(name)", "\(files.count - 1)"]) : name
             }
         }
         dropInfo = (vTrack, aTrack, start)
@@ -1472,7 +1472,7 @@ final class TimelineCanvas: NSView {
 
         // An empty timeline says how to fill it, across V1.
         if project.clips.isEmpty, ghosts.isEmpty, let v1 = project.videoTracks.first, let band = layout.band(for: v1.id) {
-            let hint = NSAttributedString(string: "Drag media here, or double-click it in the library", attributes: Self.hintAttrs)
+            let hint = NSAttributedString(string: L10n.text("Drag media here, or double-click it in the library"), attributes: Self.hintAttrs)
             let size = hint.size()
             let y = ruler + band.y - view.scrollY + (band.height - size.height) / 2
             hint.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: y))
@@ -1687,9 +1687,9 @@ final class TimelineCanvas: NSView {
     private func drawCaptions(_ ctx: CGContext, lane: CGRect, dim: Bool) {
         let blocks = shownCaptions
         if blocks.isEmpty {
-            let note = model.captionsWaiting ? "Listening for what's said…"
-                : Transcripts.shared.unsupportedLanguage.map { "\($0) speech can't be transcribed on this Mac yet" }
-                ?? "No speech heard in the captioned clips"
+            let note = model.captionsWaiting ? L10n.text("Listening for what's said…")
+                : Transcripts.shared.unsupportedLanguage.map { L10n.text("{0} speech can't be transcribed on this Mac yet", ["\($0)"]) }
+                ?? L10n.text("No speech heard in the captioned clips")
             let hint = NSAttributedString(string: note, attributes: Self.hintAttrs)
             hint.draw(at: CGPoint(x: 12, y: lane.midY - hint.size().height / 2))
             return
@@ -1970,13 +1970,13 @@ final class TimelineCanvas: NSView {
                 switch c.kind {
                 case .text:
                     let s = c.text.string.replacingOccurrences(of: "\n", with: " ")
-                    return s.isEmpty ? "Text" : s
-                case .solid: return "Solid"
-                default: return asset?.name ?? "Missing"
+                    return s.isEmpty ? L10n.text("Text") : s
+                case .solid: return L10n.text("Solid")
+                default: return asset?.name ?? L10n.text("Missing")
                 }
             }()
-            if c.isFreeze { label += "   Freeze" } else if abs(c.speed - 1) > 0.001 { label += "   \(Int((c.speed * 100).rounded()))%" }
-            if c.isReversed { label += "   Reversed" }
+            if c.isFreeze { label += L10n.text("   Freeze") } else if abs(c.speed - 1) > 0.001 { label += "   \(Int((c.speed * 100).rounded()))%" }
+            if c.isReversed { label += L10n.text("   Reversed") }
             if c.kind == .audio, abs(c.gainDB) > 0.05 { label += "   " + formatDB(c.gainDB) }
             var lx = max(r.minX, 0) + 8
             if r.width > 36, c.fadeIn > 0 { lx = max(lx, fadeHandleX(c, r, fadeIn: true) + 10) }
@@ -1996,7 +1996,7 @@ final class TimelineCanvas: NSView {
                 ctx.saveGState()
                 if allOff { ctx.setAlpha(0.45) }
                 drawGradeWheel(center: CGPoint(x: x + 4.5, y: r.minY + 9.5), radius: 4.5, ctx: ctx)
-                let tag = colorGrade?.look != nil ? colorGrade!.lookLabel : "Graded"
+                let tag = colorGrade?.look != nil ? colorGrade!.lookLabel : L10n.text("Graded")
                 var attrs = Self.labelAttrs
                 if allOff { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
                 (tag as NSString).draw(at: CGPoint(x: x + 13, y: r.minY + 2.5), withAttributes: attrs)
@@ -2342,7 +2342,7 @@ struct MarkerPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("MARKER").font(Theme.label()).tracking(1.2).foregroundStyle(Theme.textFaint)
+                Text(L10n.text("MARKER")).font(Theme.label()).tracking(1.2).foregroundStyle(Theme.textFaint)
                 Spacer()
                 if let m = marker {
                     Text(Timecode.string(m.time, fps: model.project.fps))
@@ -2350,7 +2350,7 @@ struct MarkerPanel: View {
                         .foregroundStyle(Theme.textFaint)
                 }
             }
-            TextField("Name", text: $name)
+            TextField(L10n.text("Name"), text: $name)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.text)
@@ -2376,14 +2376,14 @@ struct MarkerPanel: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .help(tint.rawValue.capitalized)
+                    .help(L10n.text(tint.rawValue.capitalized))
                 }
                 Spacer()
                 Button { model.deleteMarker(id) } label: {
                     Glyph(symbol: "trash", size: 12).foregroundStyle(Theme.textDim).frame(width: 22, height: 22).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Delete Marker")
+                .help(L10n.text("Delete Marker"))
             }
             let all = model.project.markerList
             if all.count > 1 {

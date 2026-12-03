@@ -52,7 +52,7 @@ struct SettingsView: View {
         .id(themes.look)
         .frame(width: 600, height: 640)
         .background(Theme.panel)
-        .navigationTitle("Settings")
+        .navigationTitle(L10n.text("Settings"))
         .preferredColorScheme(Theme.scheme)
     }
 
@@ -61,7 +61,7 @@ struct SettingsView: View {
         return Button { tabKey = item.key } label: {
             VStack(spacing: 3) {
                 Image(systemName: item.symbol).font(.system(size: 20)).frame(width: 28, height: 26)
-                Text(item.rawValue).font(.system(size: 13))
+                Text(L10n.text(item.rawValue)).font(.system(size: 13))
             }
             .foregroundStyle(selected ? Theme.text : Theme.textDim)
             .padding(.horizontal, 10)
@@ -109,9 +109,10 @@ private struct GeneralSettings: View {
     var body: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-        PageTitle("General")
+        PageTitle(L10n.text("General"))
         VStack(alignment: .leading, spacing: 18) {
-            SettingsSection("Theme") {
+            LanguagePackSetting()
+            SettingsSection(L10n.text("Theme")) {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(AppTheme.allCases) { theme in
                         ThemeChoice(theme: theme, selected: themes.theme == theme) { themes.theme = theme }
@@ -121,19 +122,19 @@ private struct GeneralSettings: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
             }
-            SettingsSection("View") {
-                SettingsRow("Media") {
+            SettingsSection(L10n.text("View")) {
+                SettingsRow(L10n.text("Media")) {
                     SegmentedChoice(options: MediaLayout.allCases.map { ($0, $0.name) }, selection: $mediaLayout)
                 }
                 Divider().overlay(Theme.stroke)
-                SettingsRow("Show time as") {
+                SettingsRow(L10n.text("Show time as")) {
                     SegmentedChoice(options: [(TimeStyle.timecode, "00:00:05:15"), (TimeStyle.simple, "0:05.50")],
                                     selection: $themes.timeStyle, mono: true)
                 }
             }
-            SettingsSection("Saving") {
-                SettingsRow("Auto-save", detail: autosave ? "Saved projects save themselves as you edit."
-                                                          : "Projects change only when you save (⌘S).") {
+            SettingsSection(L10n.text("Saving")) {
+                SettingsRow(L10n.text("Auto-save"), detail: autosave ? L10n.text("Saved projects save themselves as you edit.")
+                                                          : L10n.text("Projects change only when you save (⌘S).")) {
                     Toggle("", isOn: $autosave)
                         .toggleStyle(.switch)
                         .labelsHidden()
@@ -141,11 +142,11 @@ private struct GeneralSettings: View {
                         .tint(Theme.accent)
                 }
             }
-            SettingsSection("Transcription") {
+            SettingsSection(L10n.text("Transcription")) {
                 SpeechLanguageRow()
             }
-            SettingsSection("Export") {
-                SettingsRow("FCPXML timeline", detail: "Adds FCPXML (.fcpxml) to the Export format list for Final Cut Pro and DaVinci Resolve.") {
+            SettingsSection(L10n.text("Export")) {
+                SettingsRow(L10n.text("FCPXML timeline"), detail: L10n.text("Adds FCPXML (.fcpxml) to the Export format list for Final Cut Pro and DaVinci Resolve.")) {
                     Toggle("", isOn: $fcpxmlExport)
                         .toggleStyle(.switch)
                         .labelsHidden()
@@ -170,21 +171,21 @@ private struct SpeechLanguageRow: View {
 
     private static func name(_ l: Locale) -> String { Locale.current.localizedString(forIdentifier: l.identifier) ?? l.identifier }
     private var macLanguage: String {
-        Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "") ?? "your Mac's"
+        Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "") ?? L10n.text("your Mac's")
     }
 
     private var detail: String {
-        var lines = [chosen.isEmpty ? "Automatic uses your Mac's language (\(macLanguage))." : "Captions and search hear speech in this language."]
+        var lines = [chosen.isEmpty ? L10n.text("Automatic uses your Mac's language ({0}).", ["\(macLanguage)"]) : L10n.text("Captions and search hear speech in this language.")]
         if !unavailable.isEmpty {
-            lines.append("\(unavailable.joined(separator: ", ")) can't be transcribed on this Mac.")
+            lines.append(L10n.text("{0} can't be transcribed on this Mac.", ["\(unavailable.joined(separator: ", "))"]))
         }
         return lines.joined(separator: " ")
     }
 
     var body: some View {
-        SettingsRow("Speech language", detail: detail) {
+        SettingsRow(L10n.text("Speech language"), detail: detail) {
             Picker("", selection: $chosen) {
-                Text("Automatic").tag("")
+                Text(L10n.text("Automatic")).tag("")
                 Divider()
                 ForEach(languages, id: \.identifier) { l in Text(Self.name(l)).tag(l.identifier) }
             }
@@ -314,7 +315,7 @@ private struct ThemeChoice: View {
                     .padding(3)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(selected ? Theme.accent : (hovering ? Theme.ink.opacity(0.25) : .clear), lineWidth: 2))
-                Text(theme.name)
+                Text(L10n.text(theme.name))
                     .font(.system(size: 11.5, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textDim)
             }
@@ -412,7 +413,7 @@ private final class ShortcutRecorder: ObservableObject {
                 // Escape cancels.
                 if let combo = KeyCombo(event: e) {
                     if let taken = ShortcutStore.shared.set(action, to: combo) {
-                        self.show("\(combo.display) was \(taken.title)'s shortcut, so \(taken.title) no longer has it.")
+                        self.show(L10n.text("{0} was {1}'s shortcut, so {2} no longer has it.", ["\(combo.display)", "\(taken.title)", "\(taken.title)"]))
                     }
                 }
                 self.stop()
@@ -457,10 +458,10 @@ private struct ShortcutSettings: View {
         VStack(spacing: 0) {
             ScrollView {
               VStack(alignment: .leading, spacing: 0) {
-                PageTitle("Shortcuts")
+                PageTitle(L10n.text("Shortcuts"))
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.textFaint)
-                    TextField("Search shortcuts", text: $search)
+                    TextField(L10n.text("Search shortcuts"), text: $search)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.text)
@@ -475,7 +476,7 @@ private struct ShortcutSettings: View {
                         let skim = group == .playback && showsSkim
                         if !actions.isEmpty || skim {
                             VStack(alignment: .leading, spacing: 4) {
-                                SectionLabel(text: group.rawValue).padding(.leading, 10)
+                                SectionLabel(text: L10n.text(group.rawValue)).padding(.leading, 10)
                                 VStack(spacing: 0) {
                                     if skim && !actions.contains(.playPause) { SkimPlayRow() }
                                     ForEach(actions) { a in
@@ -495,12 +496,12 @@ private struct ShortcutSettings: View {
 
             Divider().overlay(Theme.stroke)
             HStack {
-                Text(recorder.note ?? (keys.recording != nil ? "Press the new shortcut, or Esc to cancel." : "Click a shortcut to change it. Right-click for more."))
+                Text(recorder.note ?? (keys.recording != nil ? L10n.text("Press the new shortcut, or Esc to cancel.") : L10n.text("Click a shortcut to change it. Right-click for more.")))
                     .font(.system(size: 11.5))
                     .foregroundStyle(recorder.note != nil ? Theme.text : Theme.textDim)
                     .lineLimit(2)
                 Spacer()
-                PillButton(title: "Restore Defaults", prominent: false) {
+                PillButton(title: L10n.text("Restore Defaults"), prominent: false) {
                     recorder.stop()
                     keys.resetAll()
                 }
@@ -519,11 +520,11 @@ private struct SkimPlayRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("↳  While skimming, play from")
+            Text(L10n.text("↳  While skimming, play from"))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textDim)
             Spacer()
-            SegmentedChoice(options: [(false, "Playhead"), (true, "Skimmer")], selection: $fromSkimmer)
+            SegmentedChoice(options: [(false, L10n.text("Playhead")), (true, L10n.text("Skimmer"))], selection: $fromSkimmer)
         }
         .padding(.leading, 24)
         .padding(.trailing, 12)
@@ -545,11 +546,11 @@ private struct ShortcutRow: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.text)
             if keys.isChanged(action) {
-                Circle().fill(Theme.accent).frame(width: 5, height: 5).help("Changed from the default")
+                Circle().fill(Theme.accent).frame(width: 5, height: 5).help(L10n.text("Changed from the default"))
             }
             Spacer()
             if recording {
-                Text("Press keys…")
+                Text(L10n.text("Press keys…"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 10)
@@ -557,7 +558,7 @@ private struct ShortcutRow: View {
                     .background(Capsule().fill(Theme.accent.opacity(0.25)))
                     .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.8)))
             } else if keys.combos(action).isEmpty {
-                Text("None").font(.system(size: 11.5)).foregroundStyle(Theme.textFaint)
+                Text(L10n.text("None")).font(.system(size: 11.5)).foregroundStyle(Theme.textFaint)
             } else {
                 HStack(spacing: 4) {
                     ForEach(keys.combos(action), id: \.self) { KeyCap(text: $0.display) }
@@ -571,10 +572,10 @@ private struct ShortcutRow: View {
         .onHover { hovering = $0 }
         .onTapGesture { recording ? recorder.stop() : recorder.start(action) }
         .contextMenu {
-            Button("Change Shortcut") { recorder.start(action) }
-            Button("Remove Shortcut") { keys.clear(action) }
+            Button(L10n.text("Change Shortcut")) { recorder.start(action) }
+            Button(L10n.text("Remove Shortcut")) { keys.clear(action) }
                 .disabled(keys.combos(action).isEmpty)
-            Button("Restore Default (\(action.defaults.map(\.display).joined(separator: ", ")))") { keys.reset(action) }
+            Button(L10n.text("Restore Default ({0})", ["\(action.defaults.map(\.display).joined(separator: ", "))"])) { keys.reset(action) }
                 .disabled(!keys.isChanged(action))
         }
     }
@@ -610,17 +611,17 @@ private struct MagicSettings: View {
     var body: some View {
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
-            PageTitle("Magic")
+            PageTitle(L10n.text("Magic"))
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel(text: "Magic")
+                    SectionLabel(text: L10n.text("Magic"))
                     VStack(spacing: 0) {
-                        ToggleRow(title: "Enable Magic",
-                                  note: "Magic makes an edit for you: a quick cut on this Mac, or one Claude or ChatGPT works out from what you ask. Off hides the Magic button.",
+                        ToggleRow(title: L10n.text("Enable Magic"),
+                                  note: L10n.text("Magic makes an edit for you: a quick cut on this Mac, or one Claude or ChatGPT works out from what you ask. Off hides the Magic button."),
                                   isOn: $magicEnabled, boxed: false)
                         Divider().overlay(Theme.stroke)
-                        ToggleRow(title: "Show Magic at work",
-                                  note: "Watch the cursors make the edit. Off, the edit appears at once, as one step you can undo.",
+                        ToggleRow(title: L10n.text("Show Magic at work"),
+                                  note: L10n.text("Watch the cursors make the edit. Off, the edit appears at once, as one step you can undo."),
                                   isOn: $showWork, boxed: false)
                             .disabled(!magicEnabled)
                             .opacity(magicEnabled ? 1 : 0.4)
@@ -629,7 +630,7 @@ private struct MagicSettings: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel(text: "AI apps")
+                    SectionLabel(text: L10n.text("AI apps"))
                     VStack(spacing: 0) {
                         ForEach(Array(apps.enumerated()), id: \.element) { i, app in
                             if i > 0 { Divider().overlay(Theme.stroke).padding(.leading, 58) }
@@ -637,18 +638,18 @@ private struct MagicSettings: View {
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
-                    Text("Connected apps use your own Claude or ChatGPT plan; no API key needed. Disconnecting stops Editroom answering that app, for Magic and for edits you ask for in the app.")
+                    Text(L10n.text("Connected apps use your own Claude or ChatGPT plan; no API key needed. Disconnecting stops Editroom answering that app, for Magic and for edits you ask for in the app."))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel(text: "Editing from other apps")
-                    ToggleRow(title: "Let AI apps edit in Editroom",
+                    SectionLabel(text: L10n.text("Editing from other apps"))
+                    ToggleRow(title: L10n.text("Let AI apps edit in Editroom"),
                               note: server.enabled
-                                ? "On: connected apps can edit here, with their own cursor, and every change can be undone. Only apps on this Mac can reach Editroom."
-                                : "Off: no app can reach Editroom, and Magic only makes quick cuts on this Mac.",
+                                ? L10n.text("On: connected apps can edit here, with their own cursor, and every change can be undone. Only apps on this Mac can reach Editroom.")
+                                : L10n.text("Off: no app can reach Editroom, and Magic only makes quick cuts on this Mac."),
                               isOn: $server.enabled)
                     OwnAgentRow(enabled: server.enabled)
                     if let problem = server.problem, server.enabled {
@@ -659,7 +660,7 @@ private struct MagicSettings: View {
                         let active = server.clients.values.filter { context.date.timeIntervalSince($0.lastSeen) < 60 }
                         if !active.isEmpty {
                             HStack(spacing: 10) {
-                                Text("Working now:").font(.system(size: 11.5)).foregroundStyle(Theme.textDim)
+                                Text(L10n.text("Working now:")).font(.system(size: 11.5)).foregroundStyle(Theme.textDim)
                                 ForEach(active.sorted { $0.lastSeen > $1.lastSeen }) { c in
                                     HStack(spacing: 5) {
                                         Circle().fill(Color(nsColor: MCPTools.color(for: c.name))).frame(width: 7, height: 7)
@@ -702,8 +703,8 @@ private struct OwnAgentRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Connect another AI app").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
-                Text("Using a different AI app? Copy this prompt and paste it in, and it connects itself and can start editing.")
+                Text(L10n.text("Connect another AI app")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(L10n.text("Using a different AI app? Copy this prompt and paste it in, and it connects itself and can start editing."))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -716,8 +717,8 @@ private struct OwnAgentRow: View {
             } label: {
                 // Always as wide as "Copy Prompt", so the note beside it doesn't rewrap when it says "Copied".
                 ZStack {
-                    Text("Copy Prompt").hidden()
-                    Text(copied ? "Copied" : "Copy Prompt")
+                    Text(L10n.text("Copy Prompt")).hidden()
+                    Text(copied ? L10n.text("Copied") : L10n.text("Copy Prompt"))
                 }
             }
             .controlSize(.small)
@@ -774,19 +775,19 @@ private struct AppRow: View {
 
     private var note: String {
         switch (app, state) {
-        case (_, .missing): "Not on this Mac."
-        case (_, .working): "One moment…"
+        case (_, .missing): L10n.text("Not on this Mac.")
+        case (_, .working): L10n.text("One moment…")
         case (_, .failed(let message)): message
         case (.claude, .ready):
             connect.claudeAppOff && connect.claudeExtensionInstalled
-                ? "Disconnected. To remove Editroom from Claude too, use Claude's Settings > Extensions."
-                : "Adds Editroom to the Claude app as an extension."
-        case (.claude, .waiting): "Click Install in the Claude app to finish."
-        case (.claude, .connected): "Connected. Claude can edit here, and Magic can use it."
-        case (.chatgpt, .ready): "Adds Editroom to Codex in the ChatGPT app."
-        case (.chatgpt, .connected): "Connected. ChatGPT can edit here, and Magic can use it."
-        case (.claudeCode, .ready): "Adds Editroom to Claude Code for all your projects."
-        case (.claudeCode, .connected): "Connected. New Claude Code sessions can edit here."
+                ? L10n.text("Disconnected. To remove Editroom from Claude too, use Claude's Settings > Extensions.")
+                : L10n.text("Adds Editroom to the Claude app as an extension.")
+        case (.claude, .waiting): L10n.text("Click Install in the Claude app to finish.")
+        case (.claude, .connected): L10n.text("Connected. Claude can edit here, and Magic can use it.")
+        case (.chatgpt, .ready): L10n.text("Adds Editroom to Codex in the ChatGPT app.")
+        case (.chatgpt, .connected): L10n.text("Connected. ChatGPT can edit here, and Magic can use it.")
+        case (.claudeCode, .ready): L10n.text("Adds Editroom to Claude Code for all your projects.")
+        case (.claudeCode, .connected): L10n.text("Connected. New Claude Code sessions can edit here.")
         default: ""
         }
     }
@@ -821,25 +822,25 @@ private struct AppRow: View {
         switch state {
         case .missing:
             if let url = app.download {
-                PillButton(title: "Get \(app.title)", prominent: false) { NSWorkspace.shared.open(url) }
+                PillButton(title: L10n.text("Get {0}", ["\(app.title)"]), prominent: false) { NSWorkspace.shared.open(url) }
             }
         case .working:
             ProgressView().controlSize(.small).frame(width: 60)
         case .waiting:
             HStack(spacing: 6) {
-                PillButton(title: "Cancel", prominent: false) { connect.cancelWaiting() }
-                PillButton(title: "Open Claude Again", prominent: false) { connect.reopenClaude() }
+                PillButton(title: L10n.text("Cancel"), prominent: false) { connect.cancelWaiting() }
+                PillButton(title: L10n.text("Open Claude Again"), prominent: false) { connect.reopenClaude() }
             }
         case .connected:
-            PillButton(title: "Disconnect", prominent: false) { connect.disconnect(app) }
+            PillButton(title: L10n.text("Disconnect"), prominent: false) { connect.disconnect(app) }
         case .ready:
-            PillButton(title: "Connect", prominent: true) {
+            PillButton(title: L10n.text("Connect"), prominent: true) {
                 // Connecting an app means letting AI apps in.
                 if !MCPServer.shared.enabled { MCPServer.shared.enabled = true }
                 connect.connect(app)
             }
         case .failed:
-            PillButton(title: "Try Again", prominent: true) { connect.connect(app) }
+            PillButton(title: L10n.text("Try Again"), prominent: true) { connect.connect(app) }
         }
     }
 }
@@ -848,46 +849,46 @@ private struct AppRow: View {
 
 /// Which version this is, and checking for new ones (Updates).
 private struct UpdateSettings: View {
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development" }
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L10n.text("Development") }
     private var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—" }
     @ObservedObject private var updates = Updates.shared
     private var checked: String {
-        guard let d = updates.lastCheck else { return "Never" }
+        guard let d = updates.lastCheck else { return L10n.text("Never") }
         return d.formatted(date: .abbreviated, time: .shortened)
     }
 
     var body: some View {
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
-            PageTitle("Updates")
+            PageTitle(L10n.text("Updates"))
             VStack(alignment: .leading, spacing: 16) {
-                Card(title: "Software Update") {
+                Card(title: L10n.text("Software Update")) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Row(name: "Installed version", value: "\(version) (\(build))")
-                        Row(name: "Last checked", value: checked)
+                        Row(name: L10n.text("Installed version"), value: "\(version) (\(build))")
+                        Row(name: L10n.text("Last checked"), value: checked)
                         Divider().overlay(Theme.stroke)
-                        Toggle("Check for updates automatically", isOn: Binding(get: { updates.automatic }, set: { updates.automatic = $0 }))
+                        Toggle(L10n.text("Check for updates automatically"), isOn: Binding(get: { updates.automatic }, set: { updates.automatic = $0 }))
                             .toggleStyle(.checkbox)
                             // The grey it's always had: the accent is lighter on Light, for alerts' main buttons.
                             .tint(Color(red: 0.557, green: 0.557, blue: 0.541))
                             .font(.system(size: 12))
                             .disabled(!updates.running)
-                        PillButton(title: "Check for Updates…", prominent: false) { updates.check() }
+                        PillButton(title: L10n.text("Check for Updates…"), prominent: false) { updates.check() }
                             .disabled(!updates.canCheck)
                         if !updates.running {
-                            Text("This build doesn't check for updates.")
+                            Text(L10n.text("This build doesn't check for updates."))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.textFaint)
                         }
                     }
                 }
-                Card(title: "Release Notes") {
+                Card(title: L10n.text("Release Notes")) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Each update lists what's new before you install it. Every version's notes are on GitHub.")
+                        Text(L10n.text("Each update lists what's new before you install it. Every version's notes are on GitHub."))
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.textDim)
                             .fixedSize(horizontal: false, vertical: true)
-                        PillButton(title: "View GitHub Releases", prominent: false) {
+                        PillButton(title: L10n.text("View GitHub Releases"), prominent: false) {
                             NSWorkspace.shared.open(URL(string: "https://github.com/robbietilton/Editroom/releases")!)
                         }
                     }

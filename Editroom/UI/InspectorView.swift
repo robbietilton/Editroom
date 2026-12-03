@@ -96,13 +96,13 @@ struct InspectorView: View {
     private func title(_ clips: [Clip]) -> String {
         if clips.isEmpty, showsCaptions {
             let n = model.captionSelection.count
-            return n > 1 ? "\(n) captions" : n == 1 ? "Caption" : "Captions"
+            return n > 1 ? L10n.text("{0} captions", ["\(n)"]) : n == 1 ? L10n.text("Caption") : L10n.text("Captions")
         }
-        if clips.isEmpty { return "Sequence" }
+        if clips.isEmpty { return L10n.text("Sequence") }
         let groups = Set(clips.map { $0.linkID ?? $0.id })
         if groups.count == 1, let c = primary(clips) { return model.project.name(of: c) }
         // A video and its own sound are one clip.
-        return "\(groups.count) clips"
+        return L10n.text("{0} clips", ["\(groups.count)"])
     }
 
     private func headerSymbol(_ clips: [Clip]) -> String {
@@ -128,33 +128,33 @@ struct InspectorView: View {
             if picked.count == 1, let b = picked.first {
                 InspectorSection("Caption") {
                     CaptionTextField(model: model, block: b)
-                    Text("Corrections apply wherever this clip is used. Delete removes these words from the captions.")
+                    Text(L10n.text("Corrections apply wherever this clip is used. Delete removes these words from the captions."))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             InspectorSection("Style") {
-                ParamRow(icon: .symbol("textformat.size"), label: "Size", value: track.style.size, range: CaptionStyle.sizeRange,
+                ParamRow(icon: .symbol("textformat.size"), label: L10n.text("Size"), value: track.style.size, range: CaptionStyle.sizeRange,
                          format: { "\(Int($0.rounded()))" },
                          onEditing: { if !$0 { model.commitLive() } },
                          onChange: { v in model.setCaptionStyle(live: true) { $0.size = v.rounded() } })
-                ParamRow(icon: .symbol("arrow.up.and.down"), label: "Position", value: track.style.y * 100, range: 10...95,
+                ParamRow(icon: .symbol("arrow.up.and.down"), label: L10n.text("Position"), value: track.style.y * 100, range: 10...95,
                          format: { "\(Int($0.rounded()))%" },
                          onEditing: { if !$0 { model.commitLive() } },
                          onChange: { v in model.setCaptionStyle(live: true) { $0.y = (v / 100 * 1000).rounded() / 1000 } })
-                captionColorRow("Text", icon: "textformat", on: nil, color: track.style.textColor) { s, c in s.textColor = c }
-                captionColorRow("Word highlight", icon: "highlighter", on: track.style.highlight, color: track.style.highlightColor,
+                captionColorRow(L10n.text("Text"), icon: "textformat", on: nil, color: track.style.textColor) { s, c in s.textColor = c }
+                captionColorRow(L10n.text("Word highlight"), icon: "highlighter", on: track.style.highlight, color: track.style.highlightColor,
                                 toggle: { $0.highlight.toggle() }) { s, c in s.highlightColor = c }
-                captionColorRow("Outline", icon: "a.square", on: track.style.outline, color: track.style.outlineColor,
+                captionColorRow(L10n.text("Outline"), icon: "a.square", on: track.style.outline, color: track.style.outlineColor,
                                 toggle: { $0.outline.toggle() }) { s, c in s.outlineColor = c }
                 if model.captionsWaiting {
-                    Text("Listening for what's said in the captioned clips…")
+                    Text(L10n.text("Listening for what's said in the captioned clips…"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textFaint)
                 } else if let language = transcripts.unsupportedLanguage {
                     // Said, rather than captions made from the wrong language.
-                    Text("\(language) speech can't be transcribed on this Mac yet. You can choose the speech language in Settings › General.")
+                    Text(L10n.text("{0} speech can't be transcribed on this Mac yet. You can choose the speech language in Settings › General.", ["\(language)"]))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textDim)
                         .fixedSize(horizontal: false, vertical: true)
@@ -171,7 +171,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(L10n.text(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.text)
             // Highlight and outline: an eye right after the name, to show or hide them (as Grade's beside its title).
@@ -192,9 +192,9 @@ struct InspectorView: View {
         ("1440p  2560 × 1440", 2560, 1440),
         ("1080p  1920 × 1080", 1920, 1080),
         ("720p  1280 × 720", 1280, 720),
-        ("Vertical  1080 × 1920", 1080, 1920),
-        ("Vertical 4K  2160 × 3840", 2160, 3840),
-        ("Square  1080 × 1080", 1080, 1080),
+        (L10n.text("Vertical  1080 × 1920"), 1080, 1920),
+        (L10n.text("Vertical 4K  2160 × 3840"), 2160, 3840),
+        (L10n.text("Square  1080 × 1080"), 1080, 1080),
     ]
 
     @ViewBuilder private var sequenceSection: some View {
@@ -216,7 +216,7 @@ struct InspectorView: View {
                 }
             }
             if !p.settingsLocked && !p.assets.contains(where: { $0.kind == .video }) {
-                Text("Matches the first video you import.")
+                Text(L10n.text("Matches the first video you import."))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textFaint)
             }
@@ -228,7 +228,7 @@ struct InspectorView: View {
                 Button("SDR (Rec. 709)") { model.setHDR(false) }
                 Button("HDR (HLG)") { model.setHDR(true) }
             }
-            Text(p.isHDR ? "HDR footage keeps its bright highlights and exports as 10\u{2011}bit HEVC." : "HDR footage is converted to SDR.")
+            Text(p.isHDR ? L10n.text("HDR footage keeps its bright highlights and exports as 10\\u{2011}bit HEVC.") : L10n.text("HDR footage is converted to SDR."))
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
@@ -259,7 +259,7 @@ struct InspectorView: View {
                         RowIconView(icon: .symbol("paintbrush"))
                             .foregroundStyle(Theme.textDim)
                             .frame(width: 18)
-                        Text("Fill")
+                        Text(L10n.text("Fill"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.text)
                         Spacer()
@@ -280,7 +280,7 @@ struct InspectorView: View {
                                                             reset: offSpeed || ramped || offGain ? { model.resetPlayback(volume: Set(audio.map(\.id))) } : nil),
                              marked: offSpeed || ramped || offGain) {
                 if let first = audio.first {
-                    ParamRow(icon: .symbol("speaker.wave.2"), label: "Volume",
+                    ParamRow(icon: .symbol("speaker.wave.2"), label: L10n.text("Volume"),
                              value: first.gainDB, range: -60...12, format: formatDB,
                              onEditing: { if !$0 { model.commitLive() } },
                              onChange: { v in
@@ -291,7 +291,7 @@ struct InspectorView: View {
                              })
                 }
                 if let first = sourced.first {
-                    ParamRow(icon: .symbol("clock.arrow.circlepath"), label: "Speed",
+                    ParamRow(icon: .symbol("clock.arrow.circlepath"), label: L10n.text("Speed"),
                              value: first.speed * 100, range: 10...5000, logarithmic: true,
                              format: { "\(Int($0.rounded()))%" },
                              onEditing: { began in
@@ -354,8 +354,8 @@ struct InspectorView: View {
             textTransformSection(visual[0])
         }
         if !visual.isEmpty { transitionSection(visual) }
-        if !visual.isEmpty { fadeSection(audio.isEmpty ? "Fade" : "Video fade", visual) }
-        if !audio.isEmpty { fadeSection(visual.isEmpty ? "Fade" : "Audio fade", audio) }
+        if !visual.isEmpty { fadeSection(audio.isEmpty ? L10n.text("Fade") : L10n.text("Video fade"), visual) }
+        if !audio.isEmpty { fadeSection(visual.isEmpty ? L10n.text("Fade") : L10n.text("Audio fade"), audio) }
         // Only footage is graded: a title's or a solid's colour is set directly.
         let graded = visual.filter { ($0.kind == .video || $0.kind == .image) && $0.grade != nil }
         if !graded.isEmpty { colorSection(graded) }
@@ -379,7 +379,7 @@ struct InspectorView: View {
                                                                   remove: { effect(ids) { $0.voiceIsolation = nil } }),
                              accessory: AnyView(CaptionEye(on: e.on) { effect(ids) { $0.voiceIsolation?.on.toggle() } }),
                              status: AnyView(EnhanceStatus(media: model.media, files: files))) {
-                ParamRow(icon: .symbol("waveform"), label: "Amount", value: e.amount, range: 0...100,
+                ParamRow(icon: .symbol("waveform"), label: L10n.text("Amount"), value: e.amount, range: 0...100,
                          format: { "\(Int($0.rounded()))%" }, onEditing: done,
                          onChange: { v in liveEffect(ids) { $0.voiceIsolation?.amount = v.rounded() } })
                     .opacity(e.on ? 1 : 0.5)
@@ -474,7 +474,7 @@ struct InspectorView: View {
                                                                   remove: { effect(ids) { $0.hueSaturation = nil } }),
                              accessory: AnyView(CaptionEye(on: hs.on) { effect(ids) { $0.hueSaturation?.on.toggle() } })) {
                 Group {
-                    titleRow("Colors", icon: "paintpalette") {
+                    titleRow(L10n.text("Colors"), icon: "paintpalette") {
                         MenuField(label: hueRange.label) {
                             ForEach(HueSaturation.Range.allCases, id: \.self) { r in
                                 Button(r.label + (hs.shift(r).isZero || r == .master ? "" : "  •")) { hueRange = r }
@@ -482,13 +482,13 @@ struct InspectorView: View {
                         }
                         .frame(width: 150)
                     }
-                    ParamRow(icon: .symbol("swatchpalette"), label: "Hue", value: shift.hue, range: -180...180,
+                    ParamRow(icon: .symbol("swatchpalette"), label: L10n.text("Hue"), value: shift.hue, range: -180...180,
                              format: { v in let n = Int(v.rounded()); return (n > 0 ? "+" : "") + "\(n)°" }, onEditing: done,
                              onChange: { v in setShift { $0.hue = v.rounded() } }, labelWidth: 66)
-                    ParamRow(icon: .symbol("drop.halffull"), label: "Saturation", value: shift.saturation, range: -100...100,
+                    ParamRow(icon: .symbol("drop.halffull"), label: L10n.text("Saturation"), value: shift.saturation, range: -100...100,
                              format: { v in let n = Int(v.rounded()); return (n > 0 ? "+" : "") + "\(n)" }, onEditing: done,
                              onChange: { v in setShift { $0.saturation = v.rounded() } }, labelWidth: 66)
-                    ParamRow(icon: .symbol("sun.max"), label: "Lightness", value: shift.lightness, range: -100...100,
+                    ParamRow(icon: .symbol("sun.max"), label: L10n.text("Lightness"), value: shift.lightness, range: -100...100,
                              format: { v in let n = Int(v.rounded()); return (n > 0 ? "+" : "") + "\(n)" }, onEditing: done,
                              onChange: { v in setShift { $0.lightness = v.rounded() } }, labelWidth: 66)
                 }
@@ -518,20 +518,20 @@ struct InspectorView: View {
                                         liveEffect(ids) { $0.levels?.midtones = g }
                                     },
                                     onEnd: { done(false) })
-                    ParamRow(icon: .symbol("circle.lefthalf.filled"), label: "Black", value: lv.black, range: 0...254,
+                    ParamRow(icon: .symbol("circle.lefthalf.filled"), label: L10n.text("Black"), value: lv.black, range: 0...254,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { clip in let top = clip.levels?.white ?? 255; clip.levels?.black = min(v.rounded(), top - 1) } },
                              labelWidth: 66)
                     // Where the middle line is, on the same 0...255 scale as Black and White: halfway leaves the midtones,
                     // nearer black brightens them, nearer white darkens them. It keeps a little inside both.
-                    ParamRow(icon: .symbol("circle.bottomhalf.filled"), label: "Midtones", value: lv.midPoint, range: lv.midRange,
+                    ParamRow(icon: .symbol("circle.bottomhalf.filled"), label: L10n.text("Midtones"), value: lv.midPoint, range: lv.midRange,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in
                                  let g = lv.midtones(at: v.rounded())
                                  liveEffect(ids) { $0.levels?.midtones = g }
                              },
                              labelWidth: 66)
-                    ParamRow(icon: .symbol("sun.max"), label: "White", value: lv.white, range: 1...255,
+                    ParamRow(icon: .symbol("sun.max"), label: L10n.text("White"), value: lv.white, range: 1...255,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { clip in let bottom = clip.levels?.black ?? 0; clip.levels?.white = max(v.rounded(), bottom + 1) } },
                              labelWidth: 66)
@@ -548,13 +548,13 @@ struct InspectorView: View {
                                                         remove: { effect(ids) { $0.mask = nil } }),
                              accessory: AnyView(CaptionEye(on: m.on) { effect(ids) { $0.mask?.on.toggle() } })) {
                 Group {
-                    ParamRow(icon: .symbol("square.dashed"), label: "Corners", value: m.corners, range: 0...100,
+                    ParamRow(icon: .symbol("square.dashed"), label: L10n.text("Corners"), value: m.corners, range: 0...100,
                              format: { "\(Int($0.rounded()))%" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.mask?.corners = v.rounded() } })
-                    ParamRow(icon: .symbol("aqi.medium"), label: "Feather", value: m.feather, range: 0...200,
+                    ParamRow(icon: .symbol("aqi.medium"), label: L10n.text("Feather"), value: m.feather, range: 0...200,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.mask?.feather = v.rounded() } })
-                    ParamRow(icon: .symbol("shadow"), label: "Shadow", value: m.shadow ?? 0, range: 0...100,
+                    ParamRow(icon: .symbol("shadow"), label: L10n.text("Shadow"), value: m.shadow ?? 0, range: 0...100,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.mask?.shadow = v.rounded() } })
                 }
@@ -570,14 +570,14 @@ struct InspectorView: View {
                                                                 remove: { effect(ids) { $0.greenScreen = nil } }),
                              accessory: AnyView(CaptionEye(on: k.on) { effect(ids) { $0.greenScreen?.on.toggle() } })) {
                 Group {
-                    titleRow("Screen", icon: "rectangle.inset.filled") {
-                        Segments(options: ["Green", "Blue"], selected: k.blue ? 1 : 0) { i in effect(ids) { $0.greenScreen?.blue = i == 1 } }
+                    titleRow(L10n.text("Screen"), icon: "rectangle.inset.filled") {
+                        Segments(options: [L10n.text("Green"), L10n.text("Blue")], selected: k.blue ? 1 : 0) { i in effect(ids) { $0.greenScreen?.blue = i == 1 } }
                             .frame(width: 150)
                     }
-                    ParamRow(icon: .symbol("slider.horizontal.3"), label: "Amount", value: k.threshold, range: 0...100,
+                    ParamRow(icon: .symbol("slider.horizontal.3"), label: L10n.text("Amount"), value: k.threshold, range: 0...100,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.greenScreen?.threshold = v.rounded() } })
-                    ParamRow(icon: .symbol("aqi.medium"), label: "Feather", value: k.feather, range: 0...100,
+                    ParamRow(icon: .symbol("aqi.medium"), label: L10n.text("Feather"), value: k.feather, range: 0...100,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.greenScreen?.feather = v.rounded() } })
                 }
@@ -591,19 +591,19 @@ struct InspectorView: View {
                                                                remove: { effect(ids) { $0.dropShadow = nil } }),
                              accessory: AnyView(CaptionEye(on: sh.on) { effect(ids) { $0.dropShadow?.on.toggle() } })) {
                 Group {
-                    titleColorRow("Color", icon: "paintpalette", color: sh.color, dim: !sh.on) { col in liveEffect(ids) { $0.dropShadow?.color = col } }
-                    ParamRow(icon: .symbol("circle.lefthalf.filled"), label: "Opacity", value: sh.opacity * 100, range: 0...100,
+                    titleColorRow(L10n.text("Color"), icon: "paintpalette", color: sh.color, dim: !sh.on) { col in liveEffect(ids) { $0.dropShadow?.color = col } }
+                    ParamRow(icon: .symbol("circle.lefthalf.filled"), label: L10n.text("Opacity"), value: sh.opacity * 100, range: 0...100,
                              format: { "\(Int($0.rounded()))%" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.dropShadow?.opacity = v.rounded() / 100 } })
-                    ParamRow(icon: .symbol("aqi.medium"), label: "Blur", value: sh.blur, range: 0...120,
+                    ParamRow(icon: .symbol("aqi.medium"), label: L10n.text("Blur"), value: sh.blur, range: 0...120,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.dropShadow?.blur = v.rounded() } })
-                    ParamRow(icon: .symbol("arrow.down"), label: "Distance", value: sh.distance, range: 0...120,
+                    ParamRow(icon: .symbol("arrow.down"), label: L10n.text("Distance"), value: sh.distance, range: 0...120,
                              format: { "\(Int($0.rounded()))" }, onEditing: done,
                              onChange: { v in liveEffect(ids) { $0.dropShadow?.distance = v.rounded() } })
                     // A shadow shows on what's under the clip: full frame, there's nothing.
                     if c.mask == nil, c.transform.map({ $0.scale >= 0.999 && $0.zoom == nil }) ?? true {
-                        Text("Shows once the clip is smaller than the frame (Transform) or masked.")
+                        Text(L10n.text("Shows once the clip is smaller than the frame (Transform) or masked."))
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.textFaint)
                             .fixedSize(horizontal: false, vertical: true)
@@ -641,7 +641,7 @@ struct InspectorView: View {
             let section = String(title.dropFirst("Paste ".count))
             let opens = section == "Grade" ? ["Color", "Hue/Saturation", "Levels"] : [section]
             let apply = each(which) { body(&$0, value) }
-            return (title, {
+            return (L10n.text(title), {
                 opens.forEach(InspectorSectionState.open)
                 apply()
                 reveal = opens[0]
@@ -723,7 +723,7 @@ struct InspectorView: View {
                 for i in p.clips.indices where ids.contains(p.clips[i].id) { p.clips[i].transform = nil }
             }
         }), collapsedByDefault: true, marked: !tf.isIdentity) {
-            ParamRow(icon: .symbol("arrow.up.left.and.arrow.down.right"), label: "Scale", value: tf.scale * 100,
+            ParamRow(icon: .symbol("arrow.up.left.and.arrow.down.right"), label: L10n.text("Scale"), value: tf.scale * 100,
                      // Whole numbers, so it fits beside the zoom button (a typed 128.4 is kept, shown as 128%).
                      range: 5...1000, logarithmic: true, step: 1, format: { "\(Int($0.rounded()))%" },
                      onEditing: { began in
@@ -736,8 +736,8 @@ struct InspectorView: View {
                          t.clampOffsets()
                      } },
                      inside: AnyView(RampButton(on: clips.allSatisfy { $0.transform?.zoom != nil },
-                                                help: clips.allSatisfy({ $0.transform?.zoom != nil }) ? "Remove the zoom"
-                                                    : "Zoom: move between the full frame and this scale over the clip") {
+                                                help: clips.allSatisfy({ $0.transform?.zoom != nil }) ? L10n.text("Remove the zoom")
+                                                    : L10n.text("Zoom: move between the full frame and this scale over the clip")) {
                          model.toggleZoom(clips.map(\.id))
                      }))
             // The first zooming clip's graph; with several picked, a change goes to each of them at the same points in
@@ -790,8 +790,8 @@ struct InspectorView: View {
                          t.x = t.clampedAxis(raw)
                      } },
                      inside: AnyView(RampButton(on: xOn,
-                                                help: xOn ? "Remove the X animation"
-                                                    : "Animate X: pan across the frame over the clip") {
+                                                help: xOn ? L10n.text("Remove the X animation")
+                                                    : L10n.text("Animate X: pan across the frame over the clip")) {
                          model.toggleAxisMove(.x, clips.map(\.id))
                      }))
             if let c = clips.first(where: { $0.transform?.xMove != nil }), let xMove = c.transform?.xMove {
@@ -841,8 +841,8 @@ struct InspectorView: View {
                          t.y = t.clampedAxis(raw)
                      } },
                      inside: AnyView(RampButton(on: yOn,
-                                                help: yOn ? "Remove the Y animation"
-                                                    : "Animate Y: tilt across the frame over the clip") {
+                                                help: yOn ? L10n.text("Remove the Y animation")
+                                                    : L10n.text("Animate Y: tilt across the frame over the clip")) {
                          model.toggleAxisMove(.y, clips.map(\.id))
                      }))
             if let c = clips.first(where: { $0.transform?.yMove != nil }), let yMove = c.transform?.yMove {
@@ -908,7 +908,7 @@ struct InspectorView: View {
             }
         } else if clips.count > 1 {
             InspectorSection("Transitions", collapsedByDefault: true) {
-                Text("None of these clips meet another on their track.")
+                Text(L10n.text("None of these clips meet another on their track."))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.textFaint)
             }
@@ -923,12 +923,12 @@ struct InspectorView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(L10n.text(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: 52, alignment: .leading)
-            MenuField(label: t?.kind.label ?? "None", height: 26) {
-                Button("None") { model.setTransitions(into: ids) { $0 = nil } }
+            MenuField(label: t?.kind.label ?? L10n.text("None"), height: 26) {
+                Button(L10n.text("None")) { model.setTransitions(into: ids) { $0 = nil } }
                 Divider()
                 ForEach(TransitionKind.allCases, id: \.self) { kind in
                     Button(kind.label) {
@@ -948,7 +948,7 @@ struct InspectorView: View {
         if let t {
             let span = model.project.transitionSpan(from: first.from, into: first.into)
             let actual = span.map { $0.end - $0.start } ?? 0
-            ParamRow(icon: .symbol("timer"), label: "Length", value: t.duration, range: 0.1...5,
+            ParamRow(icon: .symbol("timer"), label: L10n.text("Length"), value: t.duration, range: 0.1...5,
                      format: { String(format: "%.2fs", $0) },
                      onEditing: { began in
                          guard !began else { return }
@@ -968,14 +968,14 @@ struct InspectorView: View {
                 return got < d - 0.01
             }.count : 0
             if short > 0 {
-                Text("\(short) of these \(short == 1 ? "is" : "are") shorter: no more media beyond the cut.")
+                Text(L10n.text("{0} of these {1} shorter: no more media beyond the cut.", ["\(short)", "\(short == 1 ? "is" : "are")"]))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textFaint)
                     .padding(.leading, 26)
             }
             if cuts.count == 1, actual < t.duration - 0.01 {
                 Text(actual > 0 ? String(format: "Shortened to %.2fs: no more media beyond the cut.", actual)
-                                : "Needs media beyond the cut to blend; try Dip to Black.")
+                                : L10n.text("Needs media beyond the cut to blend; try Dip to Black."))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textFaint)
                     .padding(.leading, 26)
@@ -995,7 +995,7 @@ struct InspectorView: View {
             let ids = Set(clips.map(\.id))
             model.mutate { p in for i in p.clips.indices where ids.contains(p.clips[i].id) { p.clips[i].fadeIn = 0; p.clips[i].fadeOut = 0 } }
         } : nil), collapsedByDefault: true, marked: first.fadeIn > 0 || first.fadeOut > 0) {
-            ParamRow(icon: .fadeIn, label: "Fade In",
+            ParamRow(icon: .fadeIn, label: L10n.text("Fade In"),
                      value: first.fadeIn, range: 0...maxFade, format: { String(format: "%.2fs", $0) },
                      onEditing: { if !$0 { model.commitLive() } },
                      onChange: { v in
@@ -1010,7 +1010,7 @@ struct InspectorView: View {
                              for i in p.clips.indices where ids.contains(p.clips[i].id) { p.clips[i].fadeInCurve = curve }
                          }
                      }))
-            ParamRow(icon: .fadeOut, label: "Fade Out",
+            ParamRow(icon: .fadeOut, label: L10n.text("Fade Out"),
                      value: first.fadeOut, range: 0...maxFade, format: { String(format: "%.2fs", $0) },
                      onEditing: { if !$0 { model.commitLive() } },
                      onChange: { v in
@@ -1076,52 +1076,52 @@ struct InspectorView: View {
                                                     remove: { model.mutate { p in for i in p.clips.indices where ids.contains(p.clips[i].id) { p.clips[i].grade = nil } } }),
                          accessory: AnyView(CaptionEye(on: !off, action: toggleOff))) {
             HStack(alignment: .top, spacing: 0) {
-                ColorWheel(title: "Shadows", point: grade.shadows, level: grade.shadowsLevel,
+                ColorWheel(title: L10n.text("Shadows"), point: grade.shadows, level: grade.shadowsLevel,
                            onChange: { pt in live { $0.shadows = pt } }, onLevel: { v in live { $0.shadowsLevel = v } }, onEnd: { model.commitLive() })
-                ColorWheel(title: "Midtones", point: grade.midtones, level: grade.midtonesLevel,
+                ColorWheel(title: L10n.text("Midtones"), point: grade.midtones, level: grade.midtonesLevel,
                            onChange: { pt in live { $0.midtones = pt } }, onLevel: { v in live { $0.midtonesLevel = v } }, onEnd: { model.commitLive() })
-                ColorWheel(title: "Highlights", point: grade.highlights, level: grade.highlightsLevel,
+                ColorWheel(title: L10n.text("Highlights"), point: grade.highlights, level: grade.highlightsLevel,
                            onChange: { pt in live { $0.highlights = pt } }, onLevel: { v in live { $0.highlightsLevel = v } }, onEnd: { model.commitLive() })
             }
             .padding(.vertical, 4)
-            ParamRow(icon: .symbol("sun.max"), label: "Exposure", value: grade.exposure, range: -2...2,
+            ParamRow(icon: .symbol("sun.max"), label: L10n.text("Exposure"), value: grade.exposure, range: -2...2,
                      format: { String(format: "%+.2f", $0) }, onEditing: done,
                      onChange: { v in live { $0.exposure = (v * 100).rounded() / 100 } })
-            ParamRow(icon: .symbol("circle.lefthalf.filled"), label: "Contrast", value: grade.contrast, range: -50...50,
+            ParamRow(icon: .symbol("circle.lefthalf.filled"), label: L10n.text("Contrast"), value: grade.contrast, range: -50...50,
                      format: { "\(Int($0.rounded()))" }, onEditing: done,
                      onChange: { v in live { $0.contrast = v.rounded() } })
-            ParamRow(icon: .symbol("drop"), label: "Saturate", value: grade.saturation, range: -100...100,
+            ParamRow(icon: .symbol("drop"), label: L10n.text("Saturate"), value: grade.saturation, range: -100...100,
                      format: { "\(Int($0.rounded()))" }, onEditing: done,
                      onChange: { v in live { $0.saturation = v.rounded() } })
-            ParamRow(icon: .symbol("thermometer.medium"), label: "Temp", value: grade.temperature, range: -50...50,
+            ParamRow(icon: .symbol("thermometer.medium"), label: L10n.text("Temp"), value: grade.temperature, range: -50...50,
                      format: { "\(Int($0.rounded()))" }, onEditing: done,
                      onChange: { v in live { $0.temperature = v.rounded() } })
-            ParamRow(icon: .symbol("eyedropper"), label: "Tint", value: grade.tint, range: -50...50,
+            ParamRow(icon: .symbol("eyedropper"), label: L10n.text("Tint"), value: grade.tint, range: -50...50,
                      format: { "\(Int($0.rounded()))" }, onEditing: done,
                      onChange: { v in live { $0.tint = v.rounded() } })
             HStack(spacing: 8) {
                 Image(systemName: "camera.filters").font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.textDim)
                     .frame(width: 18)
-                Text("Look")
+                Text(L10n.text("Look"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.text)
                     .frame(width: 52, alignment: .leading)
-                MenuField(label: grade.lookLabel, height: 26) {
-                    Button("None") { once { $0.look = nil } }
+                MenuField(label: grade.look.flatMap(BuiltInLook.named) == nil ? grade.lookLabel : L10n.text(grade.lookLabel), height: 26) {
+                    Button(L10n.text("None")) { once { $0.look = nil } }
                     Divider()
                     ForEach(BuiltInLook.all, id: \.name) { item in
-                        Button(item.name) { once { $0.look = item.name } }
+                        Button(L10n.text(item.name)) { once { $0.look = item.name } }
                     }
                     Divider()
-                    Button("Load .cube…") {
+                    Button(L10n.text("Load .cube…")) {
                         if let path = chooseCube() { once { $0.look = path } }
                     }
                 }
             }
             .frame(height: 28)
             if grade.look != nil {
-                ParamRow(icon: .symbol("circle.dotted"), label: "Intensity", value: grade.lookIntensity * 100, range: 0...100,
+                ParamRow(icon: .symbol("circle.dotted"), label: L10n.text("Intensity"), value: grade.lookIntensity * 100, range: 0...100,
                          format: { "\(Int($0.rounded()))%" }, onEditing: done,
                          onChange: { v in live { $0.lookIntensity = v.rounded() / 100 } })
             }
@@ -1131,10 +1131,10 @@ struct InspectorView: View {
     private func chooseCube() -> String? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
-        panel.prompt = "Load"
+        panel.prompt = L10n.text("Load")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard GradeBaker.cubeFile(url.path) != nil else {
-            model.importError = "“\(url.lastPathComponent)” isn't a 3D .cube LUT this app can read."
+            model.importError = L10n.text("“{0}” isn't a 3D .cube LUT this app can read.", ["\(url.lastPathComponent)"])
             return nil
         }
         return url.path
@@ -1151,21 +1151,21 @@ struct InspectorView: View {
         })) {
             TitleTextBox(text: Binding(get: { c.text.string }, set: { s in update { $0.string = s } }))
             // Rows like the rest of the Inspector: icon, name, then the control on the right.
-            titleRow("Font", icon: "textformat") {
+            titleRow(L10n.text("Font"), icon: "textformat") {
                 FontPicker(selection: c.text.fontName) { family in update { $0.fontName = family } }
                     .frame(width: 150)
             }
-            titleRow("Weight", icon: "bold") {
-                Segments(options: ["Regular", "Bold"], selected: c.text.bold ? 1 : 0) { i in
+            titleRow(L10n.text("Weight"), icon: "bold") {
+                Segments(options: [L10n.text("Regular"), L10n.text("Bold")], selected: c.text.bold ? 1 : 0) { i in
                     model.mutate { p in if let j = p.index(of: c.id) { p.clips[j].text.bold = i == 1 } }
                 }
                 .frame(width: 150)
             }
-            ParamRow(icon: .symbol("textformat.size"), label: "Size", value: c.text.size, range: 12...600, logarithmic: true,
+            ParamRow(icon: .symbol("textformat.size"), label: L10n.text("Size"), value: c.text.size, range: 12...600, logarithmic: true,
                      format: { "\(Int($0.rounded()))" },
                      onEditing: { if !$0 { model.commitLive() } },
                      onChange: { v in update { $0.size = v.rounded() } })
-            titleColorRow("Color", icon: "paintpalette", color: c.text.color, dim: false) { color in update { $0.color = color } }
+            titleColorRow(L10n.text("Color"), icon: "paintpalette", color: c.text.color, dim: false) { color in update { $0.color = color } }
         }
         textOutlineSection(c, update: update)
         textShadowSection(c, update: update)
@@ -1195,8 +1195,8 @@ struct InspectorView: View {
                                  }
                              }
                          })) {
-            titleColorRow("Color", icon: "paintpalette", color: o.color, dim: !o.on) { col in set { $0.color = col } }
-            ParamRow(icon: .symbol("lineweight"), label: "Width", value: o.width, range: 1...40,
+            titleColorRow(L10n.text("Color"), icon: "paintpalette", color: o.color, dim: !o.on) { col in set { $0.color = col } }
+            ParamRow(icon: .symbol("lineweight"), label: L10n.text("Width"), value: o.width, range: 1...40,
                      format: { "\(Int($0.rounded()))" }, onEditing: done,
                      onChange: { v in set { $0.width = v.rounded() } })
                 .opacity(o.on ? 1 : 0.5)
@@ -1227,14 +1227,14 @@ struct InspectorView: View {
                              }
                          })) {
             Group {
-                titleColorRow("Color", icon: "paintpalette", color: sh.color, dim: !sh.on) { col in set { $0.color = col } }
-                ParamRow(icon: .symbol("circle.lefthalf.filled"), label: "Opacity", value: sh.opacity * 100, range: 0...100,
+                titleColorRow(L10n.text("Color"), icon: "paintpalette", color: sh.color, dim: !sh.on) { col in set { $0.color = col } }
+                ParamRow(icon: .symbol("circle.lefthalf.filled"), label: L10n.text("Opacity"), value: sh.opacity * 100, range: 0...100,
                          format: { "\(Int($0.rounded()))%" }, onEditing: done,
                          onChange: { v in set { $0.opacity = v.rounded() / 100 } })
-                ParamRow(icon: .symbol("aqi.medium"), label: "Blur", value: sh.blur, range: 0...60,
+                ParamRow(icon: .symbol("aqi.medium"), label: L10n.text("Blur"), value: sh.blur, range: 0...60,
                          format: { "\(Int($0.rounded()))" }, onEditing: done,
                          onChange: { v in set { $0.blur = v.rounded() } })
-                ParamRow(icon: .symbol("arrow.down"), label: "Distance", value: sh.distance, range: 0...60,
+                ParamRow(icon: .symbol("arrow.down"), label: L10n.text("Distance"), value: sh.distance, range: 0...60,
                          format: { "\(Int($0.rounded()))" }, onEditing: done,
                          onChange: { v in set { $0.distance = v.rounded() } })
             }
@@ -1248,7 +1248,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(L10n.text(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
             Spacer(minLength: 8)
@@ -1262,7 +1262,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(L10n.text(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.text)
             Spacer()
@@ -1420,7 +1420,7 @@ private struct InspectorSection<Content: View>: View {
                             .font(.system(size: 7.5, weight: .bold))
                             .rotationEffect(.degrees(collapsed ? 0 : 90))
                             .frame(width: 8)
-                        Text(title.uppercased())
+                        Text(L10n.text(title).uppercased())
                             .font(Theme.label())
                             .kerning(1.6)
                             // Always whole, however much the eye and the rest of the row take.
@@ -1482,12 +1482,12 @@ private struct SectionMenuButton: View {
     var body: some View {
         Menu {
             if menu.copyable {
-                Button("Copy \(title)") { menu.copy?() }.disabled(menu.copy == nil)
-                Button("Paste \(title)") { InspectorSectionState.discardFocus(); menu.paste?() }.disabled(menu.paste == nil)
+                Button(L10n.text("Copy {0}", ["\(title)"])) { menu.copy?() }.disabled(menu.copy == nil)
+                Button(L10n.text("Paste {0}", ["\(title)"])) { InspectorSectionState.discardFocus(); menu.paste?() }.disabled(menu.paste == nil)
                 if menu.resettable || menu.remove != nil { Divider() }
             }
-            if menu.resettable { Button("Reset") { InspectorSectionState.discardFocus(); menu.reset?() }.disabled(menu.reset == nil) }
-            if let remove = menu.remove { Button("Remove Effect") { InspectorSectionState.discardFocus(); remove() } }
+            if menu.resettable { Button(L10n.text("Reset")) { InspectorSectionState.discardFocus(); menu.reset?() }.disabled(menu.reset == nil) }
+            if let remove = menu.remove { Button(L10n.text("Remove Effect")) { InspectorSectionState.discardFocus(); remove() } }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 11, weight: .bold))
@@ -1501,7 +1501,7 @@ private struct SectionMenuButton: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .onHover { hovering = $0 }
-        .help("\(title) options")
+        .help(L10n.text("{0} options", ["\(title)"]))
     }
 }
 
@@ -1638,7 +1638,7 @@ private struct ParamRow: View {
             RowIconView(icon: icon)
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(L10n.text(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: labelWidth, alignment: .leading)
@@ -1994,11 +1994,11 @@ private struct ClipPropertiesMenu: View {
     var body: some View {
         Menu {
             // (Their shortcuts are the Clip menu's; given here too, they'd run twice.)
-            Button("Copy Properties") { model.copyProperties() }.disabled(!model.canCopyProperties)
-            Button("Paste Properties") { model.pasteProperties() }.disabled(!model.canPasteProperties)
+            Button(L10n.text("Copy Properties")) { model.copyProperties() }.disabled(!model.canCopyProperties)
+            Button(L10n.text("Paste Properties")) { model.pasteProperties() }.disabled(!model.canPasteProperties)
             Divider()
-            Button("Reset All") { model.resetProperties() }.disabled(!model.canResetProperties)
-            Button("Remove All Effects") { model.removeEffects() }.disabled(!model.canRemoveEffects)
+            Button(L10n.text("Reset All")) { model.resetProperties() }.disabled(!model.canResetProperties)
+            Button(L10n.text("Remove All Effects")) { model.removeEffects() }.disabled(!model.canRemoveEffects)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 11.5, weight: .bold))
@@ -2014,7 +2014,7 @@ private struct ClipPropertiesMenu: View {
         .fixedSize()
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help("Clip properties")
+        .help(L10n.text("Clip properties"))
     }
 }
 
@@ -2034,16 +2034,16 @@ private struct AddEffectButton: View {
     var body: some View {
         if grade != nil || hueSaturation != nil || levels != nil || mask != nil || greenScreen != nil || voiceIsolation != nil || !pastes.isEmpty {
             Menu {
-                if let grade { Button("Color", action: grade) }
-                if let hueSaturation { Button("Hue/Saturation", action: hueSaturation) }
-                if let levels { Button("Levels", action: levels) }
+                if let grade { Button(L10n.text("Color"), action: grade) }
+                if let hueSaturation { Button(L10n.text("Hue/Saturation"), action: hueSaturation) }
+                if let levels { Button(L10n.text("Levels"), action: levels) }
                 // Colour above, the rest below.
                 if (grade != nil || hueSaturation != nil || levels != nil) && (mask != nil || greenScreen != nil) { Divider() }
-                if let mask { Button("Mask", action: mask) }
-                if let greenScreen { Button("Green Screen", action: greenScreen) }
+                if let mask { Button(L10n.text("Mask"), action: mask) }
+                if let greenScreen { Button(L10n.text("Green Screen"), action: greenScreen) }
                 if let voiceIsolation {
                     if grade != nil || hueSaturation != nil || levels != nil || mask != nil || greenScreen != nil { Divider() }
-                    Button("Voice Isolation", action: voiceIsolation)
+                    Button(L10n.text("Voice Isolation"), action: voiceIsolation)
                 }
                 if !pastes.isEmpty {
                     Divider()
@@ -2063,7 +2063,7 @@ private struct AddEffectButton: View {
             .fixedSize()
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
-            .help("Add effect")
+            .help(L10n.text("Add effect"))
         }
     }
 }
@@ -2189,7 +2189,7 @@ private struct FontPicker: View {
     var body: some View {
         Button { open = true } label: {
             HStack(spacing: 8) {
-                Text(selection.isEmpty ? "System" : selection)
+                Text(selection.isEmpty ? L10n.text("System") : selection)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -2234,7 +2234,7 @@ private struct FontList: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textFaint)
-                TextField("Search fonts", text: $query)
+                TextField(L10n.text("Search fonts"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 11.5))
                     .focused($focused)
@@ -2251,7 +2251,7 @@ private struct FontList: View {
                                 .id(family)
                         }
                         if matches.isEmpty {
-                            Text("No fonts match").font(.system(size: 11.5)).foregroundStyle(Theme.textFaint).padding(12)
+                            Text(L10n.text("No fonts match")).font(.system(size: 11.5)).foregroundStyle(Theme.textFaint).padding(12)
                         }
                     }
                     .padding(4)
@@ -2274,7 +2274,7 @@ private struct FontRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(family.isEmpty ? "System" : family)
+                Text(family.isEmpty ? L10n.text("System") : family)
                     .font(family.isEmpty ? .system(size: 14) : .custom(family, size: 14))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -2439,10 +2439,10 @@ private struct ColorWheel: View {
                 onChange(WheelPoint())
                 onEnd()
             })
-            .help("Drag to tint \(title.lowercased()). Double-click to reset.")
+            .help(L10n.text("Drag to tint {0}. Double-click to reset.", ["\(title.lowercased())"]))
             LevelLine(level: level, dragging: $levelDragging, onChange: onLevel, onEnd: onEnd)
                 .padding(.top, 3)
-                .help("Drag to brighten or darken the \(title.lowercased()). Double-click to reset.")
+                .help(L10n.text("Drag to brighten or darken the {0}. Double-click to reset.", ["\(title.lowercased())"]))
             // The level beside the name once it's moved (and while it's being dragged), so a neutral grade stays
             // quiet. Its own fixed width, wide enough for "-100": the name moves once when it appears, and stays
             // put as the digits change.
@@ -2537,7 +2537,7 @@ private struct RampButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help ?? (on ? "Remove the speed ramp" : "Speed ramp: ease into and out of the speed"))
+        .help(help ?? (on ? L10n.text("Remove the speed ramp") : L10n.text("Speed ramp: ease into and out of the speed")))
     }
 }
 
@@ -2751,7 +2751,7 @@ private struct SpeedRampGraph: View {
                 modes(s)
                 Spacer(minLength: 2)
                 HStack(spacing: 3) {
-                    Text("From")
+                    Text(L10n.text("From"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Theme.textFaint)
                     TextField("", text: $fromText)
@@ -2790,7 +2790,7 @@ private struct SpeedRampGraph: View {
                 Text(RangeReadout.length(clip.duration))
                     .font(Theme.mono(10))
                     .foregroundStyle(Theme.textDim)
-                    .help("How long the clip plays with its ramp")
+                    .help(L10n.text("How long the clip plays with its ramp"))
             }
         }
         .padding(8)
@@ -2811,8 +2811,8 @@ private struct SpeedRampGraph: View {
 
     /// In, In/Out.
     private func modes(_ s: Shape) -> some View {
-        ShapeLabels(options: [(Mode.rampIn, "In", "Ease from one speed into another"),
-                              (.inOut, "In/Out", "Ease into the speed and back out")],
+        ShapeLabels(options: [(Mode.rampIn, L10n.text("In"), L10n.text("Ease from one speed into another")),
+                              (.inOut, L10n.text("In/Out"), L10n.text("Ease into the speed and back out"))],
                     picked: mode(s)) { pick($0, from: s) }
     }
 
@@ -3120,7 +3120,7 @@ private struct ZoomGraph: View {
                 modes(z)
                 Spacer(minLength: 2)
                 HStack(spacing: 3) {
-                    Text(z.mode == .zoomOut ? "To" : "From")
+                    Text(z.mode == .zoomOut ? L10n.text("To") : L10n.text("From"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Theme.textFaint)
                     TextField("", text: $fromText)
@@ -3173,9 +3173,9 @@ private struct ZoomGraph: View {
 
     /// In, In/Out, Out.
     private func modes(_ z: ZoomMove) -> some View {
-        ShapeLabels(options: [(ZoomMove.Mode.zoomIn, "In", "Zoom in"),
-                              (.inOut, "In/Out", "Zoom in, hold, and back out"),
-                              (.zoomOut, "Out", "Zoom out")],
+        ShapeLabels(options: [(ZoomMove.Mode.zoomIn, L10n.text("In"), L10n.text("Zoom in")),
+                              (.inOut, L10n.text("In/Out"), L10n.text("Zoom in, hold, and back out")),
+                              (.zoomOut, L10n.text("Out"), L10n.text("Zoom out"))],
                     picked: z.mode) { pick($0) }
     }
 
@@ -3195,7 +3195,7 @@ private struct ZoomGraph: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(smooth ? "Smooth: eases into and out of each move" : "Linear: moves at an even pace")
+                .help(smooth ? L10n.text("Smooth: eases into and out of each move") : L10n.text("Linear: moves at an even pace"))
             }
         }
         .padding(1.5)
@@ -3440,9 +3440,9 @@ private struct AxisGraph: View {
             .frame(height: Self.height)
             // Bottom bar: In / In-Out / Out on the left, exact From/To readout in the middle, Smooth / Linear on the right.
             HStack(spacing: 4) {
-                ShapeLabels(options: [(ZoomMove.Mode.zoomIn, "In", "Move from start to target"),
-                                      (.inOut, "In/Out", "Move to target, hold, and back"),
-                                      (.zoomOut, "Out", "Move from target back to start")],
+                ShapeLabels(options: [(ZoomMove.Mode.zoomIn, L10n.text("In"), L10n.text("Move from start to target")),
+                                      (.inOut, L10n.text("In/Out"), "Move to target, hold, and back"),
+                                      (.zoomOut, L10n.text("Out"), L10n.text("Move from target back to start"))],
                             picked: m.mode) { nextMode in
                     guard nextMode != m.mode else { return }
                     var d = AxisMove.starter(nextMode, from: m.from, length: length)
@@ -3451,7 +3451,7 @@ private struct AxisGraph: View {
                 }
                 Spacer(minLength: 2)
                 HStack(spacing: 3) {
-                    Text(m.mode == .zoomOut ? "To" : "From")
+                    Text(m.mode == .zoomOut ? L10n.text("To") : L10n.text("From"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Theme.textFaint)
                     TextField("", text: $fromText)
@@ -3500,7 +3500,7 @@ private struct AxisGraph: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help(smooth ? "Smooth: eases into and out of each move" : "Linear: moves at an even pace")
+                        .help(smooth ? L10n.text("Smooth: eases into and out of each move") : L10n.text("Linear: moves at an even pace"))
                     }
                 }
                 .padding(1.5)
@@ -3658,7 +3658,7 @@ private struct CaptionEye: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(on ? "Hide" : "Show")
+        .help(on ? L10n.text("Hide") : L10n.text("Show"))
     }
 }
 
