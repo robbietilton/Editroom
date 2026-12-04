@@ -50,13 +50,13 @@ enum LocalCaptions {
     static func plan(request: String, pointers: MagicPointers, project p: Project,
                      transcript: (MediaAsset) -> Transcript?) -> LocalPointed.Outcome {
         if removes(request) {
-            guard p.captions != nil else { return LocalPointed.Outcome(said: "There are no captions to remove.") }
+            guard p.captions != nil else { return LocalPointed.Outcome(said: L10n.text("There are no captions to remove.")) }
             let edits: [MagicEdit] = [.change(nil, "No captions") { $0.removeCaptionTrack() }]
-            return LocalPointed.Outcome(plan: MCPDraft.plan(base: p, edits: edits), said: "Removed the captions.")
+            return LocalPointed.Outcome(plan: MCPDraft.plan(base: p, edits: edits), said: L10n.text("Removed the captions."))
         }
         let targets = targets(pointers: pointers, project: p)
         guard !targets.isEmpty else {
-            return LocalPointed.Outcome(said: "There's no one talking to caption. Pick a clip with sound and ask again.")
+            return LocalPointed.Outcome(said: L10n.text("There's no one talking to caption. Pick a clip with sound and ask again."))
         }
         var after = p
         after.addCaptions(targets)

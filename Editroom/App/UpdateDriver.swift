@@ -16,20 +16,20 @@ import Sparkle
         }
         // Closes Sparkle's Checking… window, which it would close itself when showing its own alert.
         standard.dismissUpdateInstallation()
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Editroom"
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? L10n.text("Editroom")
         let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let downloaded = state.stage != .notDownloaded
         let alert = EditroomAlert()
         alert.icon = NSApp.applicationIconImage
-        alert.messageText = "A new version of \(name) is available!"
+        alert.messageText = L10n.text("A new version of {0} is available!", ["\(name)"])
         alert.informativeText = downloaded
             ? "\(name) \(appcastItem.displayVersionString) is ready to install — you have \(current)."
             : "\(name) \(appcastItem.displayVersionString) is now available — you have \(current). Would you like to download it now?"
         // Always set, even with nothing listed, so the alert is the same width every time.
         alert.accessoryView = Self.list(Self.changes(in: appcastItem))
-        alert.addButton(withTitle: downloaded ? "Install and Relaunch" : "Install Update")
-        alert.addButton(withTitle: "Remind Me Later")
-        alert.addButton(withTitle: "Skip This Version")
+        alert.addButton(withTitle: downloaded ? L10n.text("Install and Relaunch") : L10n.text("Install Update"))
+        alert.addButton(withTitle: L10n.text("Remind Me Later"))
+        alert.addButton(withTitle: L10n.text("Skip This Version"))
         if let updater, updater.allowsAutomaticUpdates {
             alert.showsSuppressionButton = true
             alert.suppressionButton?.title = "Automatically download and install updates in the future"
@@ -153,7 +153,7 @@ import Sparkle
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: any Error) {}
     func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
         standard.dismissUpdateInstallation()
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Editroom"
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? L10n.text("Editroom")
         let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let nsError = error as NSError
         let alert = EditroomAlert()
@@ -162,10 +162,10 @@ import Sparkle
             alert.messageText = nsError.localizedDescription
             alert.informativeText = suggestion
         } else {
-            alert.messageText = "You’re up to date!"
-            alert.informativeText = "\(name) \(current) is currently the newest version available."
+            alert.messageText = L10n.text("You’re up to date!")
+            alert.informativeText = L10n.text("{0} {1} is currently the newest version available.", ["\(name)", "\(current)"])
         }
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: L10n.text("OK"))
         NSApp.activate()
         DispatchQueue.main.async {
             _ = alert.runModal()
@@ -178,12 +178,12 @@ import Sparkle
         let alert = EditroomAlert()
         alert.icon = NSApp.applicationIconImage
         alert.alertStyle = .warning
-        alert.messageText = "Update Error!"
+        alert.messageText = L10n.text("Update Error!")
         let parts = [nsError.localizedDescription, nsError.localizedRecoverySuggestion]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
         alert.informativeText = parts.joined(separator: "\n")
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: L10n.text("OK"))
         NSApp.activate()
         DispatchQueue.main.async {
             _ = alert.runModal()
@@ -199,13 +199,13 @@ import Sparkle
     func showExtractionReceivedProgress(_ progress: Double) { standard.showExtractionReceivedProgress(progress) }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         standard.dismissUpdateInstallation()
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Editroom"
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? L10n.text("Editroom")
         let alert = EditroomAlert()
         alert.icon = NSApp.applicationIconImage
-        alert.messageText = "Ready to Install"
-        alert.informativeText = "A new version of \(name) is ready to install."
-        alert.addButton(withTitle: "Install and Relaunch")
-        alert.addButton(withTitle: "Later")
+        alert.messageText = L10n.text("Ready to Install")
+        alert.informativeText = L10n.text("A new version of {0} is ready to install.", ["\(name)"])
+        alert.addButton(withTitle: L10n.text("Install and Relaunch"))
+        alert.addButton(withTitle: L10n.text("Later"))
         NSApp.activate()
         DispatchQueue.main.async {
             let response = alert.runModal()

@@ -413,7 +413,7 @@ final class MagicAgent: ObservableObject {
         running = true
         agent = kind
         note = nil
-        status = "\(kind.name) is starting"
+        status = L10n.text("{0} is starting", ["\(kind.name)"])
         started = Date()
         runDetail = modelLabel(for: kind)
         log("MAGIC AI \(kind.rawValue) request \"\(request)\"")
@@ -427,7 +427,7 @@ final class MagicAgent: ObservableObject {
             let d = MCPDraft.open(model.project, model: model)
             d.playhead = pointers.playhead
             draft = d
-            status = "\(kind.name) is thinking"
+            status = L10n.text("{0} is thinking", ["\(kind.name)"])
             // The thinking show, driven by its tool calls (see MCPHandler).
             MagicThinking.begin(model: model, name: kind.name, color: MCPTools.color(for: kind == .claude ? "Claude" : "ChatGPT"))
             launch(kind, cli, url: "\(endpoint)?draft=\(d.token)", brief: Self.brief(request: request, project: model.project, pointers: pointers))
@@ -475,7 +475,7 @@ final class MagicAgent: ObservableObject {
         ask.addButton(withTitle: "Sign In")
         ask.addButton(withTitle: "Cancel")
         guard ask.runModal() == .alertFirstButtonReturn else { return false }
-        status = "Signing in to \(kind.name)"
+        status = L10n.text("Signing in to {0}", ["\(kind.name)"])
         let out = await run(cli, kind == .claude ? ["auth", "login", "--claudeai"] : ["login"])
         guard !stopped else { return false }
         if await signedIn(kind, cli) { return true }
@@ -654,7 +654,7 @@ final class MagicAgent: ObservableObject {
     private func toolCalled(_ tool: String) {
         guard let kind = agent else { return }
         log("MAGIC AI tool \(tool)")
-        status = "\(kind.name) is " + Self.doing(tool)
+        status = L10n.text("{0} is ", ["\(kind.name)"]) + Self.doing(tool)
     }
 
     private static func doing(_ tool: String) -> String {
@@ -728,7 +728,7 @@ final class MagicAgent: ObservableObject {
         let retry = lastRun
         running = true
         stopped = false
-        status = "Signing in to \(kind.name)"
+        status = L10n.text("Signing in to {0}", ["\(kind.name)"])
         Task {
             let out = await run(cli, kind == .claude ? ["auth", "login", "--claudeai"] : ["login"])
             running = false

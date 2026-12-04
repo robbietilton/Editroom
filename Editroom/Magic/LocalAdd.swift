@@ -119,7 +119,7 @@ enum LocalAdd {
 
     static func plan(request: String, typed: String, pointers: MagicPointers, project p: Project) -> LocalPointed.Outcome {
         let visual = p.clips.filter { $0.kind == .video || $0.kind == .image }
-        guard !visual.isEmpty else { return LocalPointed.Outcome(said: "There's no edit on the timeline to add to.") }
+        guard !visual.isEmpty else { return LocalPointed.Outcome(said: L10n.text("There's no edit on the timeline to add to.")) }
         let spot = spot(request: request, typed: typed, pointers: pointers, project: p)
         let at = p.snapFrame(spot.time)
 
@@ -170,7 +170,7 @@ enum LocalAdd {
             }
             end += d
         }
-        guard !shots.isEmpty else { return LocalPointed.Outcome(said: "Those clips are too short to use.") }
+        guard !shots.isEmpty else { return LocalPointed.Outcome(said: L10n.text("Those clips are too short to use.")) }
         let added = end - at
 
         var edits: [MagicEdit] = []

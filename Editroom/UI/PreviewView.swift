@@ -359,7 +359,7 @@ struct TransportBar: View {
     let meters: MeterState
     @Binding var zoom: Double?
 
-    private static let zooms: [(String, Double?)] = [("Fit", nil), ("25%", 0.25), ("50%", 0.5), ("100%", 1), ("200%", 2)]
+    private static let zooms: [(String, Double?)] = [(L10n.text("Fit"), nil), ("25%", 0.25), ("50%", 0.5), ("100%", 1), ("200%", 2)]
 
     var body: some View {
         let fps = model.project.fps
@@ -372,7 +372,7 @@ struct TransportBar: View {
                         .foregroundStyle(Theme.textFaint)
                 }
                 Spacer()
-                IconButton(symbol: "repeat", active: model.loop, size: 28, help: "Loop Playback (L)") { model.loop.toggle() }
+                IconButton(symbol: "repeat", active: model.loop, size: 28, help: L10n.text("Loop Playback (L)")) { model.loop.toggle() }
                 // Output level, left and right.
                 HStack(spacing: 2) {
                     LevelMeter(meters: meters, side: .left).frame(width: 4)
@@ -380,14 +380,14 @@ struct TransportBar: View {
                 }
                 .frame(height: 24)
                 .padding(.horizontal, 4)
-                .help("Output level, left and right")
+                .help(L10n.text("Output level, left and right"))
                 Menu {
                     ForEach(Self.zooms, id: \.0) { item in
                         Button(item.0) { zoom = item.1 }
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(Self.zooms.first { $0.1 == zoom }?.0 ?? "Fit")
+                        Text(Self.zooms.first { $0.1 == zoom }?.0 ?? L10n.text("Fit"))
                             .font(.system(size: 11.5, weight: .medium))
                         Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
                     }
@@ -401,19 +401,19 @@ struct TransportBar: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Viewer zoom")
+                .help(L10n.text("Viewer zoom"))
                 IconButton(symbol: model.viewerOnly ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                           size: 28, help: model.viewerOnly ? "Exit Full Screen (F or Esc)" : "Full Screen Viewer (F)") {
+                           size: 28, help: model.viewerOnly ? L10n.text("Exit Full Screen (F or Esc)") : L10n.text("Full Screen Viewer (F)")) {
                     model.toggleViewerFullScreen()
                 }
             }
             HStack(alignment: .center, spacing: 4) {
-                IconButton(symbol: "backward.end.fill", size: 32, help: "Previous Edit (↑ or ⇧←)") { model.jumpToEdit(forward: false) }
-                IconButton(symbol: "backward.frame.fill", size: 32, help: "Back One Frame (←)") { model.step(frames: -1) }
+                IconButton(symbol: "backward.end.fill", size: 32, help: L10n.text("Previous Edit (↑ or ⇧←)")) { model.jumpToEdit(forward: false) }
+                IconButton(symbol: "backward.frame.fill", size: 32, help: L10n.text("Back One Frame (←)")) { model.step(frames: -1) }
                 PlayButton(playing: model.isPlaying) { model.togglePlay() }
                     .padding(.horizontal, 10)
-                IconButton(symbol: "forward.frame.fill", size: 32, help: "Forward One Frame (→)") { model.step(frames: 1) }
-                IconButton(symbol: "forward.end.fill", size: 32, help: "Next Edit (↓ or ⇧→)") { model.jumpToEdit(forward: true) }
+                IconButton(symbol: "forward.frame.fill", size: 32, help: L10n.text("Forward One Frame (→)")) { model.step(frames: 1) }
+                IconButton(symbol: "forward.end.fill", size: 32, help: L10n.text("Next Edit (↓ or ⇧→)")) { model.jumpToEdit(forward: true) }
             }
         }
         .padding(.horizontal, 16)
@@ -491,13 +491,13 @@ private struct EmptyViewerPrompt: View {
                 }
                 .frame(width: 96, height: 70)
                 // Centred when they wrap (a vertical frame is narrow), and kept off the dashed edge.
-                Text(hasMedia ? "Drag media from the library to the timeline" : "Drop video, audio or images anywhere")
+                Text(hasMedia ? L10n.text("Drag media from the library to the timeline") : L10n.text("Drop video, audio or images anywhere"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(hasMedia ? "or double-click it to add it at the playhead"
-                              : "or press ⌘I to import  ·  MP4, MOV, MKV, WebM, WAV, MP3, JPG, PNG")
+                Text(hasMedia ? L10n.text("or double-click it to add it at the playhead")
+                              : L10n.text("or press ⌘I to import  ·  MP4, MOV, MKV, WebM, WAV, MP3, JPG, PNG"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(faint)
                     .multilineTextAlignment(.center)
@@ -574,7 +574,7 @@ private struct TimecodeField: View {
             focused = true
         }
         .padding(.leading, -7)
-        .help("Click to type a time")
+        .help(L10n.text("Click to type a time"))
     }
 
     private func commit() {
@@ -606,6 +606,6 @@ private struct PlayButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help("Play / Pause (Space)")
+        .help(L10n.text("Play / Pause (Space)"))
     }
 }

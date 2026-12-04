@@ -34,10 +34,10 @@ struct ExportSettings: Equatable {
 
         var label: String {
             switch self {
-            case .original: return "Sequence shape"
-            case .vertical: return "Vertical 9:16"
-            case .square: return "Square 1:1"
-            case .portrait: return "Portrait 4:5"
+            case .original: return L10n.text("Sequence shape")
+            case .vertical: return L10n.text("Vertical 9:16")
+            case .square: return L10n.text("Square 1:1")
+            case .portrait: return L10n.text("Portrait 4:5")
             }
         }
 
@@ -197,11 +197,11 @@ final class Exporter: ObservableObject {
                                                    reframe: settings.crops(project) ? settings.reframe : nil,
                                                    // Video drawn bigger than its pixels (a 1080p sequence at 4K) is upscaled, not stretched.
                                                    upscale: true) else {
-            state = .failed("The timeline is empty.")
+            state = .failed(L10n.text("The timeline is empty."))
             return
         }
         if wav && !built.hasAudio {
-            state = .failed("There's no audio on the timeline.")
+            state = .failed(L10n.text("There's no audio on the timeline."))
             return
         }
         do {
@@ -446,7 +446,7 @@ final class ExportJob {
                                     hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_32BGRA])
             output.videoComposition = built.videoComposition
             output.alwaysCopiesSampleData = false
-            guard reader.canAdd(output) else { throw NSError(domain: "Editroom", code: 2, userInfo: [NSLocalizedDescriptionKey: "Couldn't set up video rendering."]) }
+            guard reader.canAdd(output) else { throw NSError(domain: L10n.text("Editroom"), code: 2, userInfo: [NSLocalizedDescriptionKey: L10n.text("Couldn't set up video rendering.")]) }
             reader.add(output)
 
             var compression: [String: Any] = [
@@ -475,7 +475,7 @@ final class ExportJob {
                 ],
             ])
             input.expectsMediaDataInRealTime = false
-            guard writer.canAdd(input) else { throw NSError(domain: "Editroom", code: 3, userInfo: [NSLocalizedDescriptionKey: "This resolution isn't supported by the encoder."]) }
+            guard writer.canAdd(input) else { throw NSError(domain: L10n.text("Editroom"), code: 3, userInfo: [NSLocalizedDescriptionKey: L10n.text("This resolution isn't supported by the encoder.")]) }
             writer.add(input)
             pairs.append((output, input))
         }
@@ -532,7 +532,7 @@ final class ExportJob {
                 }
             }
         }
-        guard !pairs.isEmpty else { throw NSError(domain: "Editroom", code: 4, userInfo: [NSLocalizedDescriptionKey: "Nothing to export."]) }
+        guard !pairs.isEmpty else { throw NSError(domain: L10n.text("Editroom"), code: 4, userInfo: [NSLocalizedDescriptionKey: L10n.text("Nothing to export.")]) }
     }
 
     func run(progress: @escaping (Double) -> Void, completion: @escaping (Error?) -> Void) {

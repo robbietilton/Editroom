@@ -79,8 +79,8 @@ struct ContentView: View {
             openSettings()
             model.showAgents = false
         }
-        .alert("Import", isPresented: Binding(get: { model.importError != nil }, set: { if !$0 { model.importError = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(L10n.text("Import"), isPresented: Binding(get: { model.importError != nil }, set: { if !$0 { model.importError = nil } })) {
+            Button(L10n.text("OK"), role: .cancel) {}
         } message: {
             Text(model.importError ?? "")
         }
@@ -118,8 +118,8 @@ struct WindowRoot: View {
                             MagicButton(model: model)
                                 .padding(.trailing, 8)
                         }
-                        PillButton(title: "Export", prominent: true) { model.showExport = true }
-                            .help("Export (\(ShortcutStore.shared.combos(.export).first?.display ?? "⌘E"))")
+                        PillButton(title: L10n.text("Export"), prominent: true) { model.showExport = true }
+                            .help(L10n.text("Export ({0})", ["\(ShortcutStore.shared.combos(.export).first?.display ?? "⌘E")"]))
                     }
                     .frame(width: max(560, width - 104))
                     .id(themes.look)
@@ -299,7 +299,7 @@ struct MagicButton: View {
     /// Who's working, in the button: Claude or ChatGPT, or Local for Editroom's own cut.
     private var worker: String? {
         if ai.running { return ai.agent?.name }
-        return state.busy || state.stage != nil ? "Local" : nil
+        return state.busy || state.stage != nil ? L10n.text("Local") : nil
     }
     /// While Magic works, hovering offers Stop in the same space.
     private var offerStop: Bool { working && hovering }
@@ -355,14 +355,14 @@ struct MagicButton: View {
             ZStack {
                 // Sized for who's working (or Magic), with room for Stop: it changes size only when a run
                 // starts or ends, never during one.
-                face(worker ?? "Magic", spinning: worker != nil).hidden()
-                face("Stop", icon: "stop.fill").hidden()
+                face(worker ?? L10n.text("Magic"), spinning: worker != nil).hidden()
+                face(L10n.text("Stop"), icon: "stop.fill").hidden()
                 Group {
                     if let worker {
                         face(worker, spinning: true)
                     } else {
                         // Finished while away: sparkles until they're back.
-                        face("Magic", icon: ai.ready != nil ? "sparkles" : "wand.and.sparkles")
+                        face(L10n.text("Magic"), icon: ai.ready != nil ? "sparkles" : "wand.and.sparkles")
                     }
                 }
                 .opacity(offerStop ? 0 : 1)
@@ -370,7 +370,7 @@ struct MagicButton: View {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Theme.accent)
-                    Text("Stop")
+                    Text(L10n.text("Stop"))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Theme.text)
                 }
@@ -394,8 +394,8 @@ struct MagicButton: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             connections.refresh()
         }
-        .help(working ? "Stop Magic (esc)" : !hasMedia ? "Import some clips first"
-              : "Magic: have Claude or ChatGPT edit, or make a quick cut")
+        .help(working ? L10n.text("Stop Magic (esc)") : !hasMedia ? L10n.text("Import some clips first")
+              : L10n.text("Magic: have Claude or ChatGPT edit, or make a quick cut"))
         // One popover: what to make, or what the AI said when it finished.
         .popover(isPresented: Binding(get: { ai.asking || ai.note != nil },
                                       set: { if !$0 { ai.asking = false; ai.note = nil } }), arrowEdge: .bottom) {

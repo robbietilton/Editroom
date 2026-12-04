@@ -18,9 +18,9 @@ enum LocalSpeech {
     /// The cut, for these shots (nil: every shot on the main picture track).
     static func plan(project p: Project, only: Set<UUID>?, transcript: (UUID) -> Transcript?) -> LocalPointed.Outcome {
         guard let track = p.videoTracks.first(where: { t in p.clips.contains { $0.trackID == t.id && $0.kind == .video } }) else {
-            return LocalPointed.Outcome(said: "There are no video shots on the timeline.")
+            return LocalPointed.Outcome(said: L10n.text("There are no video shots on the timeline."))
         }
-        guard !p.isLocked(track.id) else { return LocalPointed.Outcome(said: "The main video track is locked, so nothing was changed.") }
+        guard !p.isLocked(track.id) else { return LocalPointed.Outcome(said: L10n.text("The main video track is locked, so nothing was changed.")) }
         let shots = p.clips.filter { $0.trackID == track.id && $0.kind == .video && (only?.contains($0.id) ?? true) }
             .sorted { $0.start < $1.start }
         // Timeline stretches to take out, latest first so earlier ones keep their place.
@@ -52,7 +52,7 @@ enum LocalSpeech {
                 ? "Editroom is still listening to your clips. Try again in a moment."
                 : "Nobody talks in \(only == nil ? "the edit" : "those clips"), so there were no pauses to cut.")
         }
-        guard !cuts.isEmpty else { return LocalPointed.Outcome(said: "The talking is already tight: no pauses long enough to cut.") }
+        guard !cuts.isEmpty else { return LocalPointed.Outcome(said: L10n.text("The talking is already tight: no pauses long enough to cut.")) }
         let total = cuts.reduce(0) { $0 + ($1.end - $1.start) }
         let ordered = cuts.sorted { $0.start > $1.start }
         // The main picture track and the tracks its shots' own sound is on: cut together, moved together,

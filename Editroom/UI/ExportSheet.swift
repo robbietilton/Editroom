@@ -41,7 +41,7 @@ struct ExportSheet: View {
             return ("\(item.0) (\(Int(s.width)) × \(Int(s.height)))", h)
         }
         let source = size(nil)
-        return [("Source (\(Int(source.width)) × \(Int(source.height)))", nil)] + scaled
+        return [(L10n.text("Source ({0} × {1})", ["\(Int(source.width))", "\(Int(source.height))"]), nil)] + scaled
     }
 
     private var isVideo: Bool { settings.format == .mp4 }
@@ -49,7 +49,7 @@ struct ExportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Export")
+            Text(L10n.text("Export"))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(SheetStyle.text)
                 .padding(.bottom, 16)
@@ -75,11 +75,11 @@ struct ExportSheet: View {
     }
 
     static let loudnessTargets: [(String, Double?)] = [
-        ("As mixed", nil), ("−14 LUFS · web, YouTube", -14), ("−16 LUFS · podcasts", -16), ("−23 LUFS · broadcast", -23),
+        (L10n.text("As mixed"), nil), (L10n.text("−14 LUFS · web, YouTube"), -14), (L10n.text("−16 LUFS · podcasts"), -16), (L10n.text("−23 LUFS · broadcast"), -23),
     ]
 
     static func loudnessLabel(_ v: Double?) -> String {
-        guard let v else { return "As mixed" }
+        guard let v else { return L10n.text("As mixed") }
         return "\(Int(v)) LUFS".replacingOccurrences(of: "-", with: "−")
     }
 
@@ -91,7 +91,7 @@ struct ExportSheet: View {
     private var form: some View {
         let h = Self.fieldHeight
         return VStack(spacing: 8) {
-            row("Filename") {
+            row(L10n.text("Filename")) {
                 HStack(spacing: 0) {
                     TextField("", text: $name)
                         .textFieldStyle(.plain)
@@ -110,38 +110,38 @@ struct ExportSheet: View {
                 .contentShape(Rectangle())
                 .onTapGesture { nameFocused = true }
             }
-            row("Location") {
+            row(L10n.text("Location")) {
                 FolderButton(folder: folder, height: h, action: chooseFolder)
             }
             if let r = model.project.playRange {
-                row("Range") {
-                    SheetMenu(label: settings.rangeOnly ? "In to out · " + RangeReadout.length(r.end - r.start) : "Whole timeline", height: h) {
-                        Button("In to out · " + RangeReadout.length(r.end - r.start)) { settings.rangeOnly = true; player.load(model, project: settings.output(model.project)) }
-                        Button("Whole timeline") { settings.rangeOnly = false; player.load(model, project: model.project) }
+                row(L10n.text("Range")) {
+                    SheetMenu(label: settings.rangeOnly ? L10n.text("In to out · ") + RangeReadout.length(r.end - r.start) : L10n.text("Whole timeline"), height: h) {
+                        Button(L10n.text("In to out · ") + RangeReadout.length(r.end - r.start)) { settings.rangeOnly = true; player.load(model, project: settings.output(model.project)) }
+                        Button(L10n.text("Whole timeline")) { settings.rangeOnly = false; player.load(model, project: model.project) }
                     }
                 }
             }
-            row("Format") {
-                let label = isVideo ? "MP4 Video" : isXML ? "FCPXML Timeline" : "WAV Audio"
+            row(L10n.text("Format")) {
+                let label = isVideo ? L10n.text("MP4 Video") : isXML ? L10n.text("FCPXML Timeline") : L10n.text("WAV Audio")
                 let symbol = isVideo ? "film" : isXML ? "chevron.left.forwardslash.chevron.right" : "waveform"
                 SheetMenu(label: label, symbol: symbol, height: h) {
-                    Button("MP4 Video") { settings.format = .mp4 }
-                    Button("WAV Audio") { settings.format = .wav }
+                    Button(L10n.text("MP4 Video")) { settings.format = .mp4 }
+                    Button(L10n.text("WAV Audio")) { settings.format = .wav }
                     if fcpxmlEnabled {
                         Divider()
-                        Button("FCPXML Timeline") { settings.format = .fcpxml }
+                        Button(L10n.text("FCPXML Timeline")) { settings.format = .fcpxml }
                     }
                 }
             }
             if isVideo {
-                row("Resolution") {
+                row(L10n.text("Resolution")) {
                     SheetMenu(label: heights.first { $0.1 == settings.height }?.0 ?? heights[0].0, height: h) {
                         ForEach(heights, id: \.0) { item in
                             Button(item.0) { settings.height = item.1 }
                         }
                     }
                 }
-                row("Shape") {
+                row(L10n.text("Shape")) {
                     SheetMenu(label: settings.shape.label, height: h) {
                         ForEach(ExportSettings.Shape.allCases, id: \.self) { shape in
                             Button(shape.label) {
@@ -151,12 +151,12 @@ struct ExportSheet: View {
                         }
                     }
                 }
-                row("Codec") {
+                row(L10n.text("Codec")) {
                     // An HDR project is always 10-bit HEVC in HLG (H.264 can't carry HDR).
                     if model.project.isHDR {
                         SheetMenu(label: "HEVC · HDR (HLG)", height: h) {
-                            Button("HEVC · HDR (HLG, 10-bit)") {}
-                            Text("H.264 can't carry HDR. For an SDR file, set the sequence to SDR.")
+                            Button(L10n.text("HEVC · HDR (HLG, 10-bit)")) {}
+                            Text(L10n.text("H.264 can't carry HDR. For an SDR file, set the sequence to SDR."))
                         }
                     } else {
                         SheetMenu(label: settings.codec.rawValue, height: h) {
@@ -166,19 +166,19 @@ struct ExportSheet: View {
                         }
                     }
                 }
-                row("Quality") {
-                    SheetMenu(label: settings.quality == .high ? "High" : "Web", height: h) {
-                        Button("High") { settings.quality = .high }
-                        Button("Web") { settings.quality = .web }
+                row(L10n.text("Quality")) {
+                    SheetMenu(label: settings.quality == .high ? L10n.text("High") : L10n.text("Web"), height: h) {
+                        Button(L10n.text("High")) { settings.quality = .high }
+                        Button(L10n.text("Web")) { settings.quality = .web }
                     }
                 }
             }
             // Whether there's sound, and how loud: one menu ("No audio" only for video; a WAV is its sound).
             if !isXML {
-                row("Audio") {
-                    SheetMenu(label: isVideo && !settings.includeAudio ? "No audio" : Self.loudnessLabel(settings.loudness), height: h) {
+                row(L10n.text("Audio")) {
+                    SheetMenu(label: isVideo && !settings.includeAudio ? L10n.text("No audio") : Self.loudnessLabel(settings.loudness), height: h) {
                         if isVideo {
-                            Button("No audio") { settings.includeAudio = false }
+                            Button(L10n.text("No audio")) { settings.includeAudio = false }
                             Divider()
                         }
                         ForEach(Self.loudnessTargets, id: \.0) { item in
@@ -190,7 +190,7 @@ struct ExportSheet: View {
                     }
                 }
             } else {
-                Text("For Final Cut Pro and DaVinci Resolve. References original media files on disk without rendering.")
+                Text(L10n.text("For Final Cut Pro and DaVinci Resolve. References original media files on disk without rendering."))
                     .font(.system(size: 11))
                     .foregroundStyle(SheetStyle.label)
                     .fixedSize(horizontal: false, vertical: true)
@@ -229,7 +229,7 @@ struct ExportSheet: View {
                         if isVideo, Upscaler.shared.available, max(size.width, size.height) > CGFloat(max(p.width, p.height)) + 1 {
                             HStack(spacing: 5) {
                                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 9.5, weight: .semibold))
-                                Text("Upscaled from \(min(p.width, p.height))p").font(.system(size: 11, weight: .medium))
+                                Text(L10n.text("Upscaled from {0}p", ["\(min(p.width, p.height))"])).font(.system(size: 11, weight: .medium))
                             }
                             .foregroundStyle(Color(hex: 0xF2F2F0))
                             .padding(.horizontal, 7)
@@ -265,7 +265,7 @@ struct ExportSheet: View {
                     Spacer(minLength: 8)
                     stat("doc", estimatedSize)
                 } else {
-                    stat("waveform", "48 kHz · 24-bit")
+                    stat("waveform", L10n.text("48 kHz · 24-bit"))
                     Spacer(minLength: 8)
                     statDivider
                     Spacer(minLength: 8)
@@ -297,7 +297,7 @@ struct ExportSheet: View {
                 xmlSummaryLine("slider.horizontal.3", "Cuts, transforms, speed, dissolves, audio levels\(markers > 0 ? ", \(markers) markers" : "")")
             }
             Spacer(minLength: 0)
-            Text("Editroom-only effects (color grades, voice isolation, speed ramps) don't transfer via XML.")
+            Text(L10n.text("Editroom-only effects (color grades, voice isolation, speed ramps) don't transfer via XML."))
                 .font(.system(size: 10.5))
                 .foregroundStyle(SheetStyle.label.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
@@ -374,7 +374,7 @@ struct ExportSheet: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = folder
-        panel.prompt = "Choose"
+        panel.prompt = L10n.text("Choose")
         if panel.runModal() == .OK, let url = panel.url { folder = url }
     }
 
@@ -391,20 +391,20 @@ struct ExportSheet: View {
         let url = folder.appendingPathComponent(clean + "." + settings.fileExtension)
         if FileManager.default.fileExists(atPath: url.path) {
             let alert = EditroomAlert()
-            alert.messageText = "Replace “\(url.lastPathComponent)”?"
-            alert.informativeText = "A file with this name already exists in \(folder.lastPathComponent)."
-            alert.addButton(withTitle: "Replace")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = L10n.text("Replace “{0}”?", ["\(url.lastPathComponent)"])
+            alert.informativeText = L10n.text("A file with this name already exists in {0}.", ["\(folder.lastPathComponent)"])
+            alert.addButton(withTitle: L10n.text("Replace"))
+            alert.addButton(withTitle: L10n.text("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         model.commitLive()
         let p = model.project
         if settings.format == .wav && !p.clips.contains(where: { $0.kind == .audio }) {
-            failure = "There's no audio on the timeline."
+            failure = L10n.text("There's no audio on the timeline.")
             return
         }
         if settings.format == .fcpxml && p.clips.isEmpty {
-            failure = "There's nothing on the timeline."
+            failure = L10n.text("There's nothing on the timeline.")
             return
         }
         model.setExportTarget(name: clean, directory: folder.path)
@@ -430,8 +430,8 @@ struct ExportSheet: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            PillButton(title: "Cancel", prominent: false, large: true, shortcut: .cancelAction) { model.showExport = false }
-            PillButton(title: "Export", prominent: true, large: true, shortcut: .defaultAction) { start() }
+            PillButton(title: L10n.text("Cancel"), prominent: false, large: true, shortcut: .cancelAction) { model.showExport = false }
+            PillButton(title: L10n.text("Export"), prominent: true, large: true, shortcut: .defaultAction) { start() }
                 .disabled(model.project.duration <= 0)
         }
     }
@@ -462,7 +462,7 @@ private struct FolderButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help("Choose where exports are saved")
+        .help(L10n.text("Choose where exports are saved"))
     }
 }
 
@@ -619,7 +619,7 @@ private struct PreviewPlayerBox: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .onTapGesture { player.toggle() }
-        .help("Play preview")
+        .help(L10n.text("Play preview"))
     }
 }
 

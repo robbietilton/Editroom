@@ -117,55 +117,55 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .new: "New"
-        case .open: "Open…"
-        case .save: "Save"
-        case .saveAs: "Save As…"
-        case .importMedia: "Import Media…"
-        case .export: "Export…"
+        case .new: L10n.text("New")
+        case .open: L10n.text("Open…")
+        case .save: L10n.text("Save")
+        case .saveAs: L10n.text("Save As…")
+        case .importMedia: L10n.text("Import Media…")
+        case .export: L10n.text("Export…")
         case .closeTab: "Close"
-        case .previousTab: "Show Previous Tab"
-        case .nextTab: "Show Next Tab"
-        case .undo: "Undo"
-        case .redo: "Redo"
-        case .playPause: "Play / Pause"
-        case .stepBack: "Back One Frame"
-        case .stepForward: "Forward One Frame"
-        case .previousEdit: "Previous Edit"
-        case .nextEdit: "Next Edit"
-        case .goToStart: "Go to Start"
-        case .goToEnd: "Go to End"
-        case .loop: "Loop Playback"
-        case .fullScreenViewer: "Full Screen Viewer"
-        case .selectTool: "Select Tool"
-        case .cutTool: "Cut Tool"
-        case .split: "Split at Playhead"
-        case .addDissolve: "Add Dissolve"
-        case .detachAudio: "Detach Audio"
-        case .duplicate: "Duplicate"
-        case .freezeFrame: "Freeze Frame"
-        case .reverse: "Reverse"
-        case .copyProperties: "Copy Properties"
-        case .pasteProperties: "Paste Properties"
-        case .copyGrade: "Copy Grade"
-        case .pasteGrade: "Paste Grade"
-        case .delete: "Delete"
-        case .rippleDelete: "Ripple Delete"
-        case .rippleTrimStart: "Ripple Trim Start to Playhead"
-        case .rippleTrimEnd: "Ripple Trim End to Playhead"
-        case .revealInMedia: "Reveal in Media"
-        case .addText: "Add Text"
-        case .addMarker: "Add Marker"
-        case .setIn: "Set In"
-        case .setOut: "Set Out"
-        case .clearInOut: "Clear In and Out"
-        case .zoomIn: "Zoom In"
-        case .zoomOut: "Zoom Out"
-        case .zoomToFit: "Zoom to Fit"
-        case .snapping: "Snapping"
-        case .sticky: "Sticky Edges"
-        case .skimming: "Skimming"
-        case .audioScrubbing: "Audio Scrubbing"
+        case .previousTab: L10n.text("Show Previous Tab")
+        case .nextTab: L10n.text("Show Next Tab")
+        case .undo: L10n.text("Undo")
+        case .redo: L10n.text("Redo")
+        case .playPause: L10n.text("Play / Pause")
+        case .stepBack: L10n.text("Back One Frame")
+        case .stepForward: L10n.text("Forward One Frame")
+        case .previousEdit: L10n.text("Previous Edit")
+        case .nextEdit: L10n.text("Next Edit")
+        case .goToStart: L10n.text("Go to Start")
+        case .goToEnd: L10n.text("Go to End")
+        case .loop: L10n.text("Loop Playback")
+        case .fullScreenViewer: L10n.text("Full Screen Viewer")
+        case .selectTool: L10n.text("Select Tool")
+        case .cutTool: L10n.text("Cut Tool")
+        case .split: L10n.text("Split at Playhead")
+        case .addDissolve: L10n.text("Add Dissolve")
+        case .detachAudio: L10n.text("Detach Audio")
+        case .duplicate: L10n.text("Duplicate")
+        case .freezeFrame: L10n.text("Freeze Frame")
+        case .reverse: L10n.text("Reverse")
+        case .copyProperties: L10n.text("Copy Properties")
+        case .pasteProperties: L10n.text("Paste Properties")
+        case .copyGrade: L10n.text("Copy Grade")
+        case .pasteGrade: L10n.text("Paste Grade")
+        case .delete: L10n.text("Delete")
+        case .rippleDelete: L10n.text("Ripple Delete")
+        case .rippleTrimStart: L10n.text("Ripple Trim Start to Playhead")
+        case .rippleTrimEnd: L10n.text("Ripple Trim End to Playhead")
+        case .revealInMedia: L10n.text("Reveal in Media")
+        case .addText: L10n.text("Add Text")
+        case .addMarker: L10n.text("Add Marker")
+        case .setIn: L10n.text("Set In")
+        case .setOut: L10n.text("Set Out")
+        case .clearInOut: L10n.text("Clear In and Out")
+        case .zoomIn: L10n.text("Zoom In")
+        case .zoomOut: L10n.text("Zoom Out")
+        case .zoomToFit: L10n.text("Zoom to Fit")
+        case .snapping: L10n.text("Snapping")
+        case .sticky: L10n.text("Sticky Edges")
+        case .skimming: L10n.text("Skimming")
+        case .audioScrubbing: L10n.text("Audio Scrubbing")
         }
     }
 
