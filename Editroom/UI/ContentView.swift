@@ -185,6 +185,7 @@ enum KeyCommands {
         }
 
         if e.keyCode == 53, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
+            if MagicAgent.shared.running { MagicShow.stopAll(); return true }
             if model.viewerOnly { model.toggleViewerFullScreen(); return true }
             model.selection = []
             model.mediaSelection = []
@@ -395,7 +396,7 @@ struct MagicButton: View {
             connections.refresh()
         }
         .help(working ? "Stop Magic (esc)" : !hasMedia ? "Import some clips first"
-              : "Magic: have Claude or ChatGPT edit, or make a quick cut")
+              : "Magic: have Claude, ChatGPT or OpenRouter edit, or make a quick cut")
         // One popover: what to make, or what the AI said when it finished.
         .popover(isPresented: Binding(get: { ai.asking || ai.note != nil },
                                       set: { if !$0 { ai.asking = false; ai.note = nil } }), arrowEdge: .bottom) {
