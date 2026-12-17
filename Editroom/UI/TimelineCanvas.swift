@@ -1230,7 +1230,7 @@ final class TimelineCanvas: NSView {
                 menu.addItem(ActionItem("Reverse as Group", enabled: model.canReverseAsGroup) { model.reverseSelection(asGroup: true) })
             }
             if h.clip.playsSource {
-                let speed = NSMenuItem(title: "Speed", action: nil, keyEquivalent: "")
+                let speed = NSMenuItem(title: locStr("Speed"), action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 sub.autoenablesItems = false
                 for pct in [25, 50, 100, 200, 400, 800, 1600, 3000] {
@@ -1243,7 +1243,7 @@ final class TimelineCanvas: NSView {
             if h.clip.kind != .audio {
                 let project = model.project
                 func transitionMenu(_ title: String, into clip: Clip) -> NSMenuItem {
-                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                    let item = NSMenuItem(title: locStr(title), action: nil, keyEquivalent: "")
                     let sub = NSMenu()
                     sub.autoenablesItems = false
                     sub.addItem(ActionItem("None", checked: clip.transitionIn == nil) { model.setTransition(into: clip.id, nil) })
@@ -1510,7 +1510,7 @@ final class TimelineCanvas: NSView {
 
         // An empty timeline says how to fill it, across V1.
         if project.clips.isEmpty, ghosts.isEmpty, let v1 = project.videoTracks.first, let band = layout.band(for: v1.id) {
-            let hint = NSAttributedString(string: "Drag media here, or double-click it in the library", attributes: Self.hintAttrs)
+            let hint = NSAttributedString(string: locStr("Drag media here, or double-click it in the library"), attributes: Self.hintAttrs)
             let size = hint.size()
             let y = ruler + band.y - view.scrollY + (band.height - size.height) / 2
             hint.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: y))
@@ -2012,12 +2012,12 @@ final class TimelineCanvas: NSView {
                 switch c.kind {
                 case .text:
                     let s = c.text.string.replacingOccurrences(of: "\n", with: " ")
-                    return s.isEmpty ? "Text" : s
-                case .solid: return "Solid"
-                default: return asset?.name ?? "Missing"
+                    return s.isEmpty ? locStr("Text") : s
+                case .solid: return locStr("Solid")
+                default: return asset?.name ?? locStr("Missing")
                 }
             }()
-            if c.isFreeze { label += "   Freeze" } else if abs(c.speed - 1) > 0.001 { label += "   \(Int((c.speed * 100).rounded()))%" }
+            if c.isFreeze { label += "   " + locStr("Freeze") } else if abs(c.speed - 1) > 0.001 { label += "   \(Int((c.speed * 100).rounded()))%" }
             if c.isReversed { label += "   Reversed" }
             if c.kind == .audio, abs(c.gainDB) > 0.05 { label += "   " + formatDB(c.gainDB) }
             var lx = max(r.minX, 0) + 8

@@ -235,7 +235,7 @@ private struct Centered<Buttons: View>: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 logo.padding(.bottom, 7)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .padding(.bottom, 3)
@@ -394,7 +394,7 @@ private struct IdeasMenu: View {
         menu.autoenablesItems = false
         for (i, (title, ideas)) in sections.enumerated() {
             if i > 0 { menu.addItem(.separator()) }
-            menu.addItem(NSMenuItem.sectionHeader(title: title))
+            menu.addItem(NSMenuItem.sectionHeader(title: NSLocalizedString(title, comment: "")))
             for idea in ideas {
                 let item = ActionItem(idea.name) { use(idea.prompt) }
                 item.image = NSImage(systemSymbolName: idea.symbol, accessibilityDescription: nil)
@@ -723,7 +723,7 @@ private struct MentionOption: Identifiable {
             let detail = switch a.kind {
             case .video: length + "  ·  Video"
             case .audio: length + "  ·  Audio"
-            case .image: "Photo"
+            case .image: locStr("Photo")
             }
             return MentionOption(id: a.id.uuidString, name: a.name, detail: detail)
         }
@@ -746,11 +746,11 @@ private struct MentionOption: Identifiable {
             ]
             func row(_ l: MagicMention.ClipLabel) -> MentionOption {
                 let kind = switch l.kind {
-                case .video: "Video"
-                case .audio: "Audio"
-                case .image: "Photo"
-                case .solid: "Solid"
-                case .text: "Text"
+                case .video: locStr("Video")
+                case .audio: locStr("Audio")
+                case .image: locStr("Photo")
+                case .solid: locStr("Solid")
+                case .text: locStr("Text")
                 }
                 return MentionOption(id: l.id.uuidString, name: "clip:" + l.name, detail: "\(l.track)  ·  \(clock(l.start))  ·  \(kind)")
             }
@@ -900,7 +900,7 @@ private struct ChipLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
-            Text(title).font(.system(size: 11, weight: .medium))
+            Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
             Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
         }
         .foregroundStyle(Theme.chip)
@@ -929,7 +929,7 @@ private struct AIChip: View {
                     Image(systemName: "apple.logo").font(.system(size: 10.5, weight: .semibold))
                         .offset(y: -1)
                 }
-                Text(title).font(.system(size: 11, weight: .medium))
+                Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
             }
             .foregroundStyle(Theme.chip)
@@ -970,7 +970,7 @@ private struct AIChip: View {
             let row: NSMenuItem
             if let kind = tab.kind {
                 if ai.available.contains(kind) {
-                    row = NSMenuItem(title: kind.name, action: nil, keyEquivalent: "")
+                    row = NSMenuItem(title: locStr(kind.name), action: nil, keyEquivalent: "")
                     row.submenu = modelsMenu(tab, kind)
                 } else {
                     row = ActionItem(kind.name) { ai.tab = tab }

@@ -317,7 +317,7 @@ struct EditroomApp: App {
                 Divider()
                 Button("Add Text") { model.addAtPlayhead(.text) }.keyboardShortcut(keys.menu(.addText))
                 Button("Add Solid") { model.addAtPlayhead(.solid) }
-                Button(model.captionsMenuTitle) { model.captionsFromMenu() }
+                Button(LocalizedStringKey(model.captionsMenuTitle)) { model.captionsFromMenu() }
                     .disabled(!model.canCaption)
                 Divider()
                 Button("Add Video Track") { model.addTrack(.video) }
