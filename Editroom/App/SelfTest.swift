@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import AVFoundation
+import SwiftUI
 
 /// Headless engine check: `Editroom --selftest <mediaDir> <outDir>`.
 /// Imports every file in mediaDir, builds a small multi-track edit, and exports MP4 + WAV.
@@ -8,6 +9,14 @@ import AVFoundation
 enum SelfTest {
     nonisolated static func runIfRequested() {
         let args = CommandLine.arguments
+        // `Editroom --selftest --scopes-only [outDir]`: scopes without importing media or running unrelated checks.
+        if args.contains("--selftest"), let i = args.firstIndex(of: "--scopes-only") {
+            let outDir = args.count > i + 1 ? URL(fileURLWithPath: args[i + 1]) : nil
+            Task { @MainActor in
+                exit(await videoScopeChecks(outDir: outDir) ? 0 : 1)
+            }
+            return
+        }
         // `--bench <dir>`: how fast the preview pipeline makes frames from the 4K clips in a folder.
         if let i = args.firstIndex(of: "--bench"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1])
@@ -358,6 +367,246 @@ enum SelfTest {
                            frames, Int(size.width), Int(size.height), secs, Double(frames) / secs, p.fps))
             }
         }
+    }
+
+    static func videoScopeChecks(outDir: URL? = nil) async -> Bool {
+        func buffer(_ width: Int = 64, _ height: Int = 32, hlg: Bool = false,
+                    pixels: (Int) -> (Double, Double, Double)) -> CVPixelBuffer? {
+            var result: CVPixelBuffer?
+            guard CVPixelBufferCreate(nil, width, height, hlg ? kCVPixelFormatType_64RGBAHalf : kCVPixelFormatType_32BGRA,
+                                      nil, &result) == kCVReturnSuccess, let result else { return nil }
+            TimelineCompositor.tag(result, hdr: hlg)
+            CVPixelBufferLockBaseAddress(result, [])
+            defer { CVPixelBufferUnlockBaseAddress(result, []) }
+            guard let base = CVPixelBufferGetBaseAddress(result) else { return nil }
+            for y in 0..<height {
+                let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(result))
+                for x in 0..<width {
+                    let (r, g, b) = pixels(x)
+                    if hlg {
+                        let p = row.assumingMemoryBound(to: UInt16.self).advanced(by: x * 4)
+                        p[0] = Float16(r).bitPattern; p[1] = Float16(g).bitPattern; p[2] = Float16(b).bitPattern; p[3] = Float16(1).bitPattern
+                    } else {
+                        let p = row.assumingMemoryBound(to: UInt8.self).advanced(by: x * 4)
+                        p[0] = UInt8((b * 255).rounded()); p[1] = UInt8((g * 255).rounded()); p[2] = UInt8((r * 255).rounded()); p[3] = 255
+                    }
+                }
+            }
+            return result
+        }
+        func ink(_ image: CGImage, x: Int, y: Int) -> Bool {
+            guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
+            return bytes[y * image.bytesPerRow + x * 4 + 3] > 0
+        }
+        guard let ramp = buffer(7, 5, pixels: { $0 < 3 ? (0, 0, 0) : (1, 1, 1) }),
+              let red = buffer(pixels: { _ in (1, 0, 0) }),
+              let hdr = buffer(7, 5, hlg: true, pixels: { $0 < 3 ? (0.5, 0.5, 0.5) : (0.75, 0.75, 0.75) }),
+              let hdrRed = buffer(hlg: true, pixels: { _ in (1, 0, 0) }),
+              let invalid = buffer(7, 5, hlg: true, pixels: { $0 < 3 ? (.nan, 0, 0) : (1.2, 1.2, 1.2) }),
+              let a = VideoScopeAnalyzer.analyze(ramp), let b = VideoScopeAnalyzer.analyze(red),
+              let h = VideoScopeAnalyzer.analyze(hdr), let hr = VideoScopeAnalyzer.analyze(hdrRed),
+              let bad = VideoScopeAnalyzer.analyze(invalid) else {
+            log("VIDEO SCOPES FAIL allocating/analyzing fixtures"); return false
+        }
+        var checks: [String: Bool] = [:]
+        checks["dock_portrait_default"] = VideoScopesPosition.preferred(width: 1080, height: 1920) == .right
+        checks["dock_landscape_default"] = VideoScopesPosition.preferred(width: 1920, height: 1080) == .bottom
+        checks["dock_square_default"] = VideoScopesPosition.preferred(width: 1080, height: 1080) == .bottom
+        checks["dock_icons"] = VideoScopesPosition.allCases.allSatisfy { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil }
+        do {
+            let model = EditorModel(background: true)
+            var portrait = Project()
+            portrait.width = 1080; portrait.height = 1920
+            model.load(portrait, url: nil)
+            checks["dock_project_default"] = model.scopesPosition == .right
+            model.scopesPositionOverride = .bottom
+            checks["dock_manual_override"] = model.scopesPosition == .bottom && !model.isDirty
+            model.load(Project(), url: nil)
+            checks["dock_new_project_reset"] = model.scopesPosition == .bottom && model.scopesPositionOverride == nil
+            model.scopesPositionOverride = .right
+            let another = EditorModel(background: true)
+            checks["dock_tabs_independent"] = another.scopesPosition == .bottom && model.scopesPosition == .right
+
+            let layout = PanelLayout.shared
+            let old = (layout.scopesVisible, layout.scopesCount)
+            layout.scopesVisible = true; layout.scopesCount = 2
+            model.scopesPositionOverride = .bottom
+            let hosted = NSHostingView(rootView: PreviewView(model: model))
+            hosted.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+            hosted.layoutSubtreeIfNeeded()
+            func surfaces(_ view: NSView) -> [PreviewSurface] {
+                if let surface = view as? PreviewSurface { return [surface] }
+                return view.subviews.flatMap(surfaces)
+            }
+            let before = surfaces(hosted).first
+            model.scopesPositionOverride = .right
+            hosted.rootView = PreviewView(model: model)
+            hosted.layoutSubtreeIfNeeded()
+            checks["dock_preserves_viewer"] = before != nil && before === surfaces(hosted).first
+            model.scopesPositionOverride = .bottom
+            hosted.rootView = PreviewView(model: model)
+            hosted.layoutSubtreeIfNeeded()
+            checks["dock_preserves_viewer_back"] = before != nil && before === surfaces(hosted).first
+            layout.scopesVisible = old.0; layout.scopesCount = old.1
+        }
+        // Cursor rectangles must survive repeated AppKit resets and panel resizing without stealing the drag.
+        do {
+            final class CursorProbe: SplitterCursorView {
+                var registered: [(NSRect, NSCursor)] = []
+                var applied: [NSCursor] = []
+                override func addCursorRect(_ rect: NSRect, cursor: NSCursor) { registered.append((rect, cursor)) }
+                override func applyCursor(_ cursor: NSCursor) { applied.append(cursor) }
+            }
+            let handle = CursorProbe(frame: NSRect(x: 0, y: 0, width: 480, height: 9))
+            handle.update(vertical: false, enabled: true, dragging: false, hovering: false)
+            handle.resetCursorRects()
+            handle.setFrameSize(NSSize(width: 720, height: 9))
+            handle.resetCursorRects()
+            checks["splitter_cursor_reset"] = handle.registered.count == 2 && handle.registered[0].0.width == 480
+                && handle.registered[1].0.width == 720 && handle.registered.allSatisfy { $0.1 === NSCursor.resizeUpDown }
+            handle.registered = []
+            handle.update(vertical: true, enabled: true, dragging: false, hovering: false)
+            handle.resetCursorRects()
+            checks["splitter_cursor_axis"] = handle.registered.first?.1 === NSCursor.resizeLeftRight
+            handle.registered = []
+            handle.update(vertical: true, enabled: false, dragging: false, hovering: false)
+            handle.resetCursorRects()
+            checks["splitter_cursor_locked"] = handle.registered.isEmpty
+            checks["splitter_drag_passthrough"] = handle.hitTest(NSPoint(x: 2, y: 2)) == nil
+            if let event = NSEvent.mouseEvent(with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0,
+                                             windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) {
+                handle.update(vertical: false, enabled: true, dragging: false, hovering: false)
+                handle.applied = []
+                handle.mouseEntered(with: event)
+                checks["splitter_hover_before_press"] = handle.applied.last === NSCursor.resizeUpDown
+                handle.mouseMoved(with: event)
+                handle.cursorUpdate(with: event)
+                checks["splitter_hover_cursor_updates"] = handle.applied.count == 3 && handle.applied.allSatisfy { $0 === NSCursor.resizeUpDown }
+                handle.update(vertical: false, enabled: true, dragging: false, hovering: true)
+                checks["splitter_hover_layout_update"] = handle.applied.last === NSCursor.resizeUpDown
+                handle.mouseExited(with: event)
+                checks["splitter_hover_exit"] = handle.applied.last === NSCursor.arrow
+                handle.update(vertical: false, enabled: true, dragging: true, hovering: false)
+                handle.mouseExited(with: event)
+                checks["splitter_drag_keeps_cursor"] = handle.applied.last === NSCursor.resizeUpDown
+                handle.update(vertical: false, enabled: false, dragging: false, hovering: true)
+                handle.mouseEntered(with: event)
+                checks["splitter_locked_hover"] = handle.applied.last === NSCursor.arrow
+            } else { checks["splitter_hover_event"] = false }
+            let hosted = NSHostingView(rootView: Splitter(vertical: false) { _ in }.frame(width: 480, height: 1)
+                .frame(width: 480, height: 40))
+            hosted.frame = NSRect(x: 0, y: 0, width: 480, height: 40)
+            hosted.layoutSubtreeIfNeeded()
+            func cursorViews(_ view: NSView) -> [SplitterCursorView] {
+                if let handle = view as? SplitterCursorView { return [handle] }
+                return view.subviews.flatMap(cursorViews)
+            }
+            checks["splitter_hover_area"] = cursorViews(hosted).contains { $0.bounds.width >= 480 && $0.bounds.height >= 9 }
+        }
+        checks["range_stride"] = a.sampleCount == 35 && a.histogram[0] == 15 && a.histogram[255] == 20 && !a.hlg
+        checks["wave_position"] = ink(a.waveform, x: 0, y: 255) && ink(a.waveform, x: 255, y: 0)
+            && !ink(a.waveform, x: 0, y: 0) && !ink(a.waveform, x: 255, y: 255)
+        checks["rgb_chroma"] = b.histogram[54] == 2048 && ink(b.parade[0], x: 0, y: 0)
+            && ink(b.parade[1], x: 0, y: 255) && ink(b.parade[2], x: 0, y: 255) && ink(b.vectorscope, x: 98, y: 0)
+        checks["neutral_chroma"] = ink(a.vectorscope, x: 128, y: 128)
+        checks["hdr_signal"] = h.hlg && h.histogram[128] == 15 && h.histogram[191] == 20
+        checks["hdr_matrix"] = hr.histogram[67] == 2048
+        checks["invalid_clamp"] = bad.sampleCount == 20 && bad.histogram[255] == 20
+
+        // Use the real compositor: Levels must move the measured result, with no second grade in the scopes.
+        let size = CGSize(width: 64, height: 32)
+        var clip = Clip(trackID: UUID(), kind: .image, start: 0, duration: 1)
+        clip.levels = LevelsAdjust(black: 0, white: 128)
+        let picture = CIImage(color: CIColor(red: 0.25, green: 0.25, blue: 0.25)).cropped(to: CGRect(origin: .zero, size: size))
+        func compose(_ clip: Clip) -> Double? {
+            let instruction = TimelineInstruction(timeRange: CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 600)),
+                                                  layers: [RenderLayer(clip: clip, source: .image(picture))], trackIDs: [], canvas: size)
+            let image = TimelineCompositor.compose(instruction, at: 0.5, output: size) { _, _ in nil }
+            guard let output = buffer(pixels: { _ in (0, 0, 0) }) else { return nil }
+            TimelineCompositor.render(image, to: output, size: size, hdr: false)
+            guard let frame = VideoScopeAnalyzer.analyze(output) else { return nil }
+            return frame.histogram.enumerated().reduce(0.0) { $0 + Double($1.offset) * Double($1.element) } / Double(frame.sampleCount)
+        }
+        let after = compose(clip)
+        clip.levels = nil
+        let before = compose(clip)
+        checks["post_effects"] = before != nil && after != nil && after! > before! + 40
+
+        let state = VideoScopeState()
+        state.update(ramp)
+        checks["hidden_idle"] = state.frame == nil && !state.active
+        state.setActive(true)
+        state.update(ramp, now: 0)
+        state.setActive(false)
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        checks["closed_discards_work"] = state.frame == nil
+        state.setActive(true)
+        state.update(red, now: 1)
+        for _ in 0..<80 where state.frame == nil { try? await Task.sleep(nanoseconds: 25_000_000) }
+        checks["reopen"] = state.frame?.histogram[54] == 2048
+        state.update(hdr, now: 1.01)
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        checks["throttle"] = state.frame?.hlg == false
+        state.update(hdr, now: 2)
+        for _ in 0..<80 where state.frame?.hlg != true { try? await Task.sleep(nanoseconds: 25_000_000) }
+        checks["paused_refresh"] = state.frame?.hlg == true
+        state.update(nil)
+        checks["clear"] = state.frame == nil
+
+        if let outDir {
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            guard let chartFrame = buffer(256, 144, pixels: { x in
+                let v = Double(x) / 255
+                return (v, min(1, v * 0.8), min(1, v * 0.6))
+            }), let extremes = buffer(256, 144, pixels: { $0 < 128 ? (0, 0, 0) : (1, 1, 1) }) else { return false }
+            let layout = PanelLayout.shared
+            let old = (layout.scopesVisible, layout.scopesCount, layout.scopesHeight)
+            let oldTheme = Theme.current
+            layout.scopesVisible = true
+            let snapshots: [(String, Int, Double, Double, CVPixelBuffer, AppTheme, VideoScopesPosition)] = [
+                ("2-320", 2, 320, 220, chartFrame, .dark, .bottom), ("2-480", 2, 480, 220, chartFrame, .dark, .bottom),
+                ("2-720", 2, 720, 220, chartFrame, .dark, .bottom), ("4-320", 4, 320, 260, chartFrame, .dark, .bottom),
+                ("4-480", 4, 480, 340, chartFrame, .dark, .bottom), ("4-720", 4, 720, 340, chartFrame, .dark, .bottom),
+                ("4-light", 4, 480, 340, chartFrame, .light, .bottom), ("4-extremes", 4, 480, 340, extremes, .dark, .bottom),
+                ("4-hlg", 4, 480, 340, hdr, .dark, .bottom),
+                ("right-2", 2, 280, 500, chartFrame, .dark, .right), ("right-4", 4, 280, 600, chartFrame, .dark, .right),
+                ("right-minimum", 4, 260, 440, chartFrame, .dark, .right), ("right-light", 4, 280, 600, chartFrame, .light, .right),
+            ]
+            for (name, count, width, height, input, theme, position) in snapshots {
+                layout.scopesCount = count
+                Theme.current = theme
+                state.setActive(true)
+                state.clear()
+                state.update(input)
+                for _ in 0..<80 where state.frame == nil { try? await Task.sleep(nanoseconds: 25_000_000) }
+                let renderer = ImageRenderer(content: VideoScopesPanel(scopes: state, source: SourcePreviewState(), position: .constant(position))
+                    .frame(width: width, height: height).environment(\.colorScheme, theme.isLight ? .light : .dark))
+                guard let image = renderer.cgImage,
+                      let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                    checks["render_\(name)"] = false; continue
+                }
+                do {
+                    try data.write(to: outDir.appendingPathComponent("scopes-\(name).png"))
+                    checks["render_\(name)"] = state.frame != nil
+                } catch { checks["render_\(name)"] = false }
+            }
+            Theme.current = oldTheme
+            layout.scopesVisible = old.0; layout.scopesCount = old.1; layout.scopesHeight = old.2
+        }
+        state.setActive(false)
+
+        // Lock and sample a 4K frame as playback does; report cost separately from correctness.
+        var large: CVPixelBuffer?
+        if CVPixelBufferCreate(nil, 3840, 2160, kCVPixelFormatType_32BGRA, nil, &large) == kCVReturnSuccess, let large {
+            CVPixelBufferLockBaseAddress(large, [])
+            if let data = CVPixelBufferGetBaseAddress(large) { memset(data, 127, CVPixelBufferGetBytesPerRow(large) * 2160) }
+            CVPixelBufferUnlockBaseAddress(large, [])
+            let start = CACurrentMediaTime()
+            for _ in 0..<3 { _ = VideoScopeAnalyzer.analyze(large) }
+            log(String(format: "VIDEO SCOPES 4K analysis %.2f ms/frame", (CACurrentMediaTime() - start) * 1000 / 3))
+        }
+        log("VIDEO SCOPES \(checks.values.allSatisfy { $0 } ? "OK" : "FAIL") " + checks.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
+        return checks.values.allSatisfy { $0 }
     }
 
     static func log(_ s: String) {
@@ -4130,6 +4379,7 @@ enum SelfTest {
             ok = ok && good
         }
         ok = equalizerChecks(project: project, media: media) && ok
+        ok = await videoScopeChecks() && ok
         do {
             // Apple Log with a .cube look made for Log keeps its Log image; anything else is converted as before.
             let rt = MediaRuntime(asset: AVURLAsset(url: URL(fileURLWithPath: "/dev/null")))

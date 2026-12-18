@@ -28,6 +28,7 @@ Download the latest release from [GitHub Releases](https://github.com/robbietilt
 ### Color
 - Color grading: load your own LUTs or pick a look, then fine-tune exposure, contrast, white balance and saturation
 - Copy a grade from one clip and paste it onto others
+- Video scopes below or beside the viewer: waveform, RGB parade, vectorscope and brightness histogram after effects, in SDR or HDR HLG. Portrait sequences default to a right-hand column; landscape sequences default to the bottom panel
 
 ### Speed and transitions
 - Speed ramps: slow down part of a clip, then ease back to normal speed

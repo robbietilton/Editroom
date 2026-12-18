@@ -176,6 +176,11 @@ final class EditorModel: ObservableObject {
     }
     /// Only the viewer is shown, full screen.
     @Published private(set) var viewerOnly = false
+    /// A manual dock choice belongs to this project tab; nil follows the sequence's shape.
+    @Published var scopesPositionOverride: VideoScopesPosition?
+    var scopesPosition: VideoScopesPosition {
+        scopesPositionOverride ?? .preferred(width: project.width, height: project.height)
+    }
     @Published private(set) var importCount = 0
     @Published var importError: String?
 
@@ -183,6 +188,7 @@ final class EditorModel: ObservableObject {
     let clock = Clock()
     let media = MediaStore()
     let meters = MeterState()
+    let scopes = VideoScopeState()
     let sourcePreview = SourcePreviewState()
     let engine = PlaybackEngine()
     let exports = ExportQueue()
@@ -938,6 +944,7 @@ final class EditorModel: ObservableObject {
         isBackground = true
         rebuildOnWake = true
         engine.unload()
+        scopes.setActive(false)
         scrubber.shutDown()
     }
 
@@ -3380,6 +3387,7 @@ final class EditorModel: ObservableObject {
     }
 
     func load(_ p: Project, url: URL?, offerLocate: Bool = false) {
+        scopesPositionOverride = nil
         // Something's open now: what was open last time isn't reopened over it.
         needsRestore = false
         if isPlaying { pause() }

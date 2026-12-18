@@ -465,6 +465,7 @@ struct Splitter: View {
     @State private var dragging = false
 
     private var locked: Bool { magic.stage != nil }
+    private var resizeCursor: NSCursor { vertical ? .resizeLeftRight : .resizeUpDown }
 
     var body: some View {
         Rectangle()
@@ -473,31 +474,115 @@ struct Splitter: View {
             .overlay(
                 Color.clear
                     .frame(width: vertical ? 9 : nil, height: vertical ? nil : 9)
+                    .background(SplitterCursorArea(vertical: vertical, enabled: !locked, dragging: dragging, hovering: hovering)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity))
                     .contentShape(Rectangle())
-                    .onHover { inside in
-                        guard inside != hovering else { return }
-                        if inside, locked { return }
-                        hovering = inside
-                        if inside { (vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active:
+                            hovering = true
+                            if !locked { resizeCursor.set() }
+                        case .ended:
+                            hovering = false
+                            if !dragging { NSCursor.arrow.set() }
+                        }
                     }
                     .gesture(
                         DragGesture(minimumDistance: 1, coordinateSpace: .global)
                             .onChanged { v in
                                 guard !locked else { return }
                                 dragging = true
+                                resizeCursor.set()
                                 onDrag(vertical ? v.location.x : v.location.y)
+                                resizeCursor.set()
                             }
-                            .onEnded { _ in dragging = false }
+                            .onEnded { _ in
+                                dragging = false
+                                (hovering && !locked ? resizeCursor : NSCursor.arrow).set()
+                            }
                     )
                     .allowsHitTesting(!locked)
             )
             // Magic starting while the pointer is on it: the resize cursor goes.
             .onChange(of: locked) { _, now in
-                guard now, hovering else { return }
+                guard now, hovering || dragging else { return }
                 hovering = false
                 dragging = false
-                NSCursor.pop()
+                NSCursor.arrow.set()
+            }
+            .onDisappear {
+                if hovering || dragging { NSCursor.arrow.set() }
+                hovering = false
+                dragging = false
             }
             .zIndex(10)
+    }
+}
+
+private struct SplitterCursorArea: NSViewRepresentable {
+    let vertical: Bool
+    let enabled: Bool
+    let dragging: Bool
+    let hovering: Bool
+
+    func makeNSView(context: Context) -> SplitterCursorView { SplitterCursorView() }
+    func updateNSView(_ view: SplitterCursorView, context: Context) {
+        view.update(vertical: vertical, enabled: enabled, dragging: dragging, hovering: hovering)
+    }
+}
+
+/// AppKit reestablishes this cursor after layout and cursor resets; mouse events stay with SwiftUI's drag gesture.
+class SplitterCursorView: NSView {
+    private var resizeCursor = NSCursor.resizeUpDown
+    private var enabled = true
+    private var dragging = false
+    private var hovering = false
+    private var tracking: NSTrackingArea?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func resetCursorRects() {
+        if enabled { addCursorRect(bounds.intersection(visibleRect), cursor: resizeCursor) }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero,
+                                  options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect, .enabledDuringMouseDrag],
+                                  owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        hovering = true
+        applyCursor(enabled ? resizeCursor : .arrow)
+    }
+
+    override func mouseEntered(with event: NSEvent) { cursorUpdate(with: event) }
+    override func mouseMoved(with event: NSEvent) { cursorUpdate(with: event) }
+
+    override func mouseExited(with event: NSEvent) {
+        hovering = false
+        applyCursor(enabled && dragging ? resizeCursor : .arrow)
+    }
+
+    func applyCursor(_ cursor: NSCursor) { cursor.set() }
+
+    func update(vertical: Bool, enabled: Bool, dragging: Bool, hovering: Bool) {
+        let wasActive = self.dragging || self.hovering
+        resizeCursor = vertical ? .resizeLeftRight : .resizeUpDown
+        self.enabled = enabled
+        self.dragging = dragging && enabled
+        self.hovering = hovering
+        window?.invalidateCursorRects(for: self)
+        if enabled, self.dragging || hovering { applyCursor(resizeCursor) }
+        else if wasActive { applyCursor(.arrow) }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, dragging || hovering { applyCursor(.arrow) }
+        super.viewWillMove(toWindow: newWindow)
     }
 }

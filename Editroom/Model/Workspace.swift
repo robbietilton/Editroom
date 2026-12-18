@@ -177,10 +177,23 @@ final class Workspace: ObservableObject {
     }
 }
 
+enum VideoScopesPosition: CaseIterable, Hashable {
+    case right, bottom
+
+    static func preferred(width: Int, height: Int) -> Self { height > width ? .right : .bottom }
+
+    var symbol: String { self == .right ? "rectangle.split.2x1" : "rectangle.split.1x2" }
+    var title: String { self == .right ? "Dock scopes right of viewer" : "Dock scopes below viewer" }
+}
+
 /// The panels' sizes, the same in every tab.
 @MainActor
 final class PanelLayout: ObservableObject {
     static let shared = PanelLayout()
     @Published var libraryWidth: CGFloat = 252
     @Published var timelineHeight: CGFloat = 360
+    @Published var scopesVisible = false
+    @Published var scopesCount = 2
+    @Published var scopesHeight: CGFloat = 220
+    @Published var scopesWidth: CGFloat = 280
 }

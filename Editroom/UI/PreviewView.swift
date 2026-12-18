@@ -84,6 +84,8 @@ final class PreviewSurface: NSView {
         if model.sourcePreview.waitingForTimelineFrame, buffer != nil || empty || !model.isPlaying {
             model.sourcePreview.clear()
         }
+        // Source overlays can replace the timeline picture; never label their raw values as post effects.
+        model.scopes.update(model.engine.isEmpty || model.sourcePreview.current != nil ? nil : current)
         model.tick()
     }
 }
@@ -97,6 +99,7 @@ struct PreviewSurfaceView: NSViewRepresentable {
 struct PreviewView: View {
     @ObservedObject var model: EditorModel
     @ObservedObject var source: SourcePreviewState
+    @ObservedObject private var layout = PanelLayout.shared
     @State private var moveStart: (x: Double, y: Double)?
     @State private var moveEditStart: (x: Bool, y: Bool) = (false, false)
     /// Viewer magnification; nil fits the frame to the space available.
@@ -123,33 +126,59 @@ struct PreviewView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { geo in
-                let aspect = model.project.aspect
-                let fit = min(geo.size.width, geo.size.height * aspect)
-                // 100% is one frame pixel per screen pixel.
-                let scale = NSScreen.main?.backingScaleFactor ?? 2
-                let w = zoom.map { CGFloat(Double(model.project.width) * $0) / scale } ?? fit
-                let h = w / aspect
-                let viewer = picture(w: w, h: h)
-                if w <= geo.size.width + 0.5 && h <= geo.size.height + 0.5 {
-                    viewer.background(MagicAnchor(key: "viewer")).position(x: geo.size.width / 2, y: geo.size.height / 2)
-                } else {
-                    // Zoomed past the space: Magic's glow follows what's in view, not the whole picture.
-                    ScrollView([.horizontal, .vertical]) {
-                        viewer.frame(minWidth: geo.size.width, minHeight: geo.size.height)
+        GeometryReader { area in
+            let right = model.scopesPosition == .right && !model.viewerOnly
+            let minimumScopeHeight: CGFloat = layout.scopesCount == 4 ? 260 : 180
+            let maximumScopeHeight = max(minimumScopeHeight, area.size.height - 170)
+            let maximumScopeWidth = max(260, area.size.width - 160)
+            // Changing the dock preserves the viewer and the panel's identity, including live scope analysis.
+            let arrangement = right ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            arrangement {
+                VStack(spacing: 0) {
+                    GeometryReader { geo in
+                        let aspect = model.project.aspect
+                        let fit = min(geo.size.width, geo.size.height * aspect)
+                        // 100% is one frame pixel per screen pixel.
+                        let scale = NSScreen.main?.backingScaleFactor ?? 2
+                        let w = zoom.map { CGFloat(Double(model.project.width) * $0) / scale } ?? fit
+                        let h = w / aspect
+                        let viewer = picture(w: w, h: h)
+                        if w <= geo.size.width + 0.5 && h <= geo.size.height + 0.5 {
+                            viewer.background(MagicAnchor(key: "viewer")).position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        } else {
+                            // Zoomed past the space: Magic's glow follows what's in view, not the whole picture.
+                            ScrollView([.horizontal, .vertical]) {
+                                viewer.frame(minWidth: geo.size.width, minHeight: geo.size.height)
+                            }
+                            .scrollIndicators(.visible)
+                            .background(MagicAnchor(key: "viewer"))
+                        }
                     }
-                    .scrollIndicators(.visible)
-                    .background(MagicAnchor(key: "viewer"))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+
+                    TransportBar(model: model, clock: model.clock, meters: model.meters, zoom: $zoom)
+                }
+                if !model.viewerOnly {
+                    if layout.scopesVisible {
+                        Splitter(vertical: right) { point in
+                            if right {
+                                layout.scopesWidth = min(maximumScopeWidth, max(260, area.frame(in: .global).maxX - point))
+                            } else {
+                                layout.scopesHeight = min(maximumScopeHeight, max(minimumScopeHeight, area.frame(in: .global).maxY - point))
+                            }
+                        }
+                    } else {
+                        Hairline(vertical: right)
+                    }
+                    VideoScopesPanel(scopes: model.scopes, source: source,
+                                     position: Binding(get: { model.scopesPosition }, set: { model.scopesPositionOverride = $0 }))
+                        .frame(width: right ? (layout.scopesVisible ? min(max(layout.scopesWidth, 260), maximumScopeWidth) : 34) : nil,
+                               height: right ? nil : (layout.scopesVisible ? min(max(layout.scopesHeight, minimumScopeHeight), maximumScopeHeight) : 34))
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-
-            // The bar takes the whole space under the picture, so its controls sit in the middle of it.
-            TransportBar(model: model, clock: model.clock, meters: model.meters, zoom: $zoom)
+            .background(model.viewerOnly ? Color.black : Theme.bg)
         }
-        .background(model.viewerOnly ? Color.black : Theme.bg)
     }
 
     @ViewBuilder private func picture(w: CGFloat, h: CGFloat) -> some View {

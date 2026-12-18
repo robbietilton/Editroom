@@ -15,6 +15,7 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             let frame = geo.frame(in: .global)
+            let minimumPreview: CGFloat = layout.scopesVisible ? (layout.scopesCount == 4 ? (model.scopesPosition == .right ? 500 : 450) : 380) : 240
             if model.viewerOnly {
                 PreviewView(model: model)
             } else {
@@ -41,10 +42,10 @@ struct ContentView: View {
                 }
                 .allowsHitTesting(!locked)
                 Splitter(vertical: false) { y in
-                    layout.timelineHeight = min(max(200, geo.size.height - 240), max(170, frame.maxY - y))
+                    layout.timelineHeight = min(max(200, geo.size.height - minimumPreview), max(170, frame.maxY - y))
                 }
                 TimelinePanel(model: model)
-                    .frame(height: min(layout.timelineHeight, max(170, geo.size.height - 240)))
+                    .frame(height: min(layout.timelineHeight, max(170, geo.size.height - minimumPreview)))
                     .allowsHitTesting(!locked)
             }
             // A Media item being scrubbed when Magic starts lets the viewer go back.
