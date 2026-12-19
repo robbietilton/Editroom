@@ -36,7 +36,7 @@ struct InspectorView: View {
                 }
                     .foregroundStyle(Theme.textDim)
                     .frame(width: 18)
-                Text(title(clips))
+                Text(LocalizedStringKey(title(clips)))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -255,7 +255,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.text)
             // Highlight and outline: an eye right after the name, to show or hide them (as Grade's beside its title).
@@ -312,7 +312,7 @@ struct InspectorView: View {
                 Button("SDR (Rec. 709)") { model.setHDR(false) }
                 Button("HDR (HLG)") { model.setHDR(true) }
             }
-            Text(p.isHDR ? "HDR footage keeps its bright highlights and exports as 10\u{2011}bit HEVC." : "HDR footage is converted to SDR.")
+            Text(LocalizedStringKey(p.isHDR ? "HDR footage keeps its bright highlights and exports as 10\u{2011}bit HEVC." : "HDR footage is converted to SDR."))
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
@@ -492,7 +492,7 @@ struct InspectorView: View {
                         Button("Flat") { effect(ids) { $0.eq = Equalizer() } }
                         Divider()
                         ForEach(Equalizer.Preset.allCases, id: \.self) { preset in
-                            Button(preset.title) { effect(ids) { $0.eq = preset.equalizer } }
+                            Button(LocalizedStringKey(preset.title)) { effect(ids) { $0.eq = preset.equalizer } }
                         }
                     }
                     ForEach([("Bass", "speaker.wave.1", \Equalizer.bass), ("Mid", "speaker.wave.2", \Equalizer.mid),
@@ -590,7 +590,7 @@ struct InspectorView: View {
                     titleRow("Colors", icon: "paintpalette") {
                         MenuField(label: hueRange.label) {
                             ForEach(HueSaturation.Range.allCases, id: \.self) { r in
-                                Button(r.label + (hs.shift(r).isZero || r == .master ? "" : "  •")) { hueRange = r }
+                                Button { hueRange = r } label: { HStack(spacing: 0) { Text(LocalizedStringKey(r.label)); if !(hs.shift(r).isZero || r == .master) { Text("  •") } } }
                             }
                         }
                         .frame(width: 150)
@@ -1078,7 +1078,7 @@ struct InspectorView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: 52, alignment: .leading)
@@ -1086,7 +1086,7 @@ struct InspectorView: View {
                 Button("None") { model.setTransitions(into: ids) { $0 = nil } }
                 Divider()
                 ForEach(TransitionKind.allCases, id: \.self) { kind in
-                    Button(kind.label) {
+                    Button(LocalizedStringKey(kind.label)) {
                         // The first's length for all, or each keeps its own if it has one.
                         let length = t?.duration
                         model.setTransitions(into: ids) { tr in
@@ -1428,7 +1428,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
             Spacer(minLength: 8)
@@ -1442,7 +1442,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.text)
             Spacer()
@@ -1598,7 +1598,7 @@ private struct InspectorSection<Content: View>: View {
                             .font(.system(size: 7.5, weight: .bold))
                             .rotationEffect(.degrees(collapsed ? 0 : 90))
                             .frame(width: 8)
-                        Text(title.uppercased())
+                        Text(LocalizedStringKey(title)).textCase(.uppercase)
                             .font(Theme.label())
                             .kerning(1.6)
                             // Always whole, however much the eye and the rest of the row take.
@@ -1716,7 +1716,7 @@ private struct TextLink: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(hovering ? Theme.accent : Theme.textDim)
                 .contentShape(Rectangle())
@@ -1841,7 +1841,7 @@ private struct ParamRow: View {
             RowIconView(icon: icon)
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: labelWidth, alignment: .leading)
@@ -1972,7 +1972,7 @@ struct CurveMenu: View {
             attachment.image = glyph(curve, rising: rising, color: .labelColor)
             attachment.bounds = CGRect(x: 0, y: -2, width: 22, height: 13)
             let title = NSMutableAttributedString(attachment: attachment)
-            title.append(NSAttributedString(string: "   " + curve.label, attributes: [.font: NSFont.menuFont(ofSize: 0)]))
+            title.append(NSAttributedString(string: "   " + NSLocalizedString(curve.label, comment: ""), attributes: [.font: NSFont.menuFont(ofSize: 0)]))
             item.attributedTitle = title
             if curve == selection { current = item }
             menu.addItem(item)
@@ -2351,7 +2351,7 @@ private struct Segments: View {
 
         var body: some View {
             Button(action: action) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 11, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Theme.text : (hovering ? Theme.text : Theme.textDim))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2380,7 +2380,7 @@ struct MenuField<Content: View>: View {
                 if let symbol {
                     Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
                 }
-                Text(label).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                Text(LocalizedStringKey(label)).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Theme.textDim)
             }
@@ -2439,7 +2439,7 @@ private struct BlendModePicker: View {
         for (g, group) in BlendMode.groups.enumerated() {
             if g > 0 { menu.addItem(.separator()) }
             for m in group {
-                let item = NSMenuItem(title: m.label, action: #selector(BlendMenuTracker.pick(_:)), keyEquivalent: "")
+                let item = NSMenuItem(title: NSLocalizedString(m.label, comment: ""), action: #selector(BlendMenuTracker.pick(_:)), keyEquivalent: "")
                 item.target = tracker
                 item.representedObject = m.rawValue
                 item.state = m == mode ? .on : .off
@@ -2760,7 +2760,7 @@ private struct ColorWheel: View {
             // quiet. Its own fixed width, wide enough for "-100": the name moves once when it appears, and stays
             // put as the digits change.
             HStack(spacing: 4) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 11.5))
                     .foregroundStyle(active || level != 0 ? Theme.text : Theme.textDim)
                 if level != 0 || levelDragging {
@@ -3433,7 +3433,7 @@ private struct ZoomGraph: View {
                 modes(z)
                 Spacer(minLength: 2)
                 HStack(spacing: 3) {
-                    Text(z.mode == .zoomOut ? "To" : "From")
+                    Text(LocalizedStringKey(z.mode == .zoomOut ? "To" : "From"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Theme.textFaint)
                     TextField("", text: $fromText)
@@ -3764,7 +3764,7 @@ private struct AxisGraph: View {
                 }
                 Spacer(minLength: 2)
                 HStack(spacing: 3) {
-                    Text(m.mode == .zoomOut ? "To" : "From")
+                    Text(LocalizedStringKey(m.mode == .zoomOut ? "To" : "From"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Theme.textFaint)
                     TextField("", text: $fromText)
@@ -3879,7 +3879,7 @@ private struct ShapeLabels<M: Hashable>: View {
         HStack(spacing: 1.5) {
             ForEach(options, id: \.0) { value, label, help in
                 Button { pick(value) } label: {
-                    Text(label)
+                    Text(LocalizedStringKey(label))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.text.opacity(picked == value ? 1 : 0.55))
                         .padding(.horizontal, 6)
