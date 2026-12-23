@@ -1,0 +1,135 @@
+# 时间线：工具条、轨道头、标尺、右键菜单。
+=== Strip
+胶片条
+=== Snap
+吸附
+=== Sticky
+粘边
+=== Skim
+划看
+=== Audio
+音频
+=== Video
+视频
+=== Snapping (S)
+吸附 (S)
+=== Sticky Edges (R): clips touching a clip that changes length move with it
+粘边 (R)：某片段长度改变时，紧贴着它的片段会跟着移动
+=== Skimming (K): hover the timeline to preview frames
+划看 (K)：鼠标掠过时间线即可预览画面
+=== Audio Scrubbing (⇧S): hear sound while dragging the playhead or skimming
+声音刮擦 (⇧S)：拖动播放头或划看时播放声音
+=== Split at Playhead (⌘K)
+在播放头处切分 (⌘K)
+=== Zoom to Fit (⇧Z)
+缩放适配 (⇧Z)
+=== Clear In and Out (⇧X)
+清除入点和出点 (⇧X)
+=== Split
+切分
+=== Cut (C)
+切割 (C)
+=== Delete (⌫)
+删除 (⌫)
+=== Select (V or A)
+选择 (V 或 A)
+=== Level
+电平
+=== Clipping
+削波
+=== Lock
+锁定
+=== Unlock
+解锁
+=== Mute
+静音
+=== Solo
+独奏
+=== Duck Under
+自动避让
+=== Ducks under another track
+自动压低音量，让位于另一条轨道
+=== Filmstrip: pictures in clips. Off shows clips as flat color by type
+胶片条：在片段中显示画面缩略图。关闭后片段显示为纯色块
+=== Track level — drag, or click to type
+轨道电平——拖动调整，或点击输入
+=== Down \(Int(-db)) dB
+降低 \(Int(-db)) dB
+=== Add \(label) Track
+添加\(label)轨
+=== Name Track…
+命名轨道…
+=== Rename Track…
+重命名轨道…
+=== Clear Name
+清除名称
+=== Name
+名称
+=== Captions: click for their style
+字幕：点击设置样式
+
+# 标尺上的入点、出点（检查器里的 In/Out 是淡入淡出，见 03）
+=== @UI/TimelinePanel.swift|UI/TimelineCanvas.swift In
+入点
+=== @UI/TimelinePanel.swift|UI/TimelineCanvas.swift Out
+出点
+=== Go to \(label) (\(label == "In" ? "I" : "O") sets it)
+跳到\(label)（按 \(label == "入点" ? "I" : "O") 设置）
+
+# 片段名后缀
+===    Freeze
+   定格
+===    Reversed
+   倒放
+
+# 右键菜单
+=== Close All Gaps on Track
+关闭轨道上的所有空隙
+=== Delete Gap
+删除空隙
+=== Delete Track
+删除轨道
+=== Delete Marker
+删除标记
+=== Freeze Frame at Playhead
+在播放头处定格
+=== Even Out Levels
+拉平电平
+=== Remove Fades
+移除淡入淡出
+=== Transition In
+开头转场
+=== Transition Out
+结尾转场
+=== Show Captions
+显示字幕
+=== Hide Captions
+隐藏字幕
+=== Edit Caption
+编辑字幕
+=== Delete Caption
+删除字幕
+=== Delete Captions
+删除字幕
+=== Delete Caption Track
+删除字幕轨
+=== Remove Captions
+移除字幕
+=== Remove Captions from Clip
+移除片段的字幕
+=== Paste Grade to \(count) Clips
+粘贴调色到 \(count) 个片段
+=== Paste Properties to \(groups) Clips
+粘贴属性到 \(groups) 个片段
+
+# 空时间线、状态
+=== Drag media here, or double-click it in the library
+把素材拖到这里，或在素材库中双击它
+=== Listening for what's said…
+正在聆听台词内容…
+=== No speech heard in the captioned clips
+所选片段中没有检测到人声
+=== MARKER
+标记
+=== Missing
+缺失

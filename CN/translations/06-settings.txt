@@ -1,0 +1,155 @@
+# 设置窗口。
+=== Settings
+设置
+=== General
+通用
+=== Shortcuts
+快捷键
+=== Updates
+更新
+
+# 通用
+=== Media
+素材库
+=== Theme
+主题
+=== Show time as
+时间显示方式
+=== Playhead
+播放头
+=== Skimmer
+划看
+=== ↳  While skimming, play from
+↳  划看时，从以下位置开始播放
+=== Transcription
+语音转写
+=== Speech language
+语音语言
+=== Automatic
+自动
+=== Automatic uses your Mac's language (\(macLanguage)).
+“自动”使用你 Mac 的语言（\(macLanguage)）。
+=== your Mac's
+你 Mac 的语言
+=== Captions and search hear speech in this language.
+字幕和搜索按这种语言识别语音。
+=== \(unavailable.joined(separator: ", ")) can't be transcribed on this Mac.
+这台 Mac 无法转写\(unavailable.joined(separator: "、"))。
+=== Saving
+存储
+=== Saved projects save themselves as you edit.
+已存储的工程会随编辑自动保存。
+=== Projects change only when you save (⌘S).
+只有存储 (⌘S) 时才会改动工程文件。
+=== Adds FCPXML (.fcpxml) to the Export format list for Final Cut Pro and DaVinci Resolve.
+在导出格式列表里加上 FCPXML (.fcpxml)，供 Final Cut Pro 和 DaVinci Resolve 使用。
+
+# 快捷键
+=== Search shortcuts
+搜索快捷键
+=== Click a shortcut to change it. Right-click for more.
+点按快捷键即可更改。右键查看更多选项。
+=== Change Shortcut
+更改快捷键
+=== Remove Shortcut
+移除快捷键
+=== Restore Default (\(action.defaults.map(\.display).joined(separator: ", ")))
+恢复默认（\(action.defaults.map(\.display).joined(separator: ", "))）
+=== Restore Defaults
+恢复默认
+=== Changed from the default
+已偏离默认
+=== Press keys…
+请按下组合键…
+=== Press the new shortcut, or Esc to cancel.
+按下新的快捷键，或按 Esc 取消。
+=== \(combo.display) was \(taken.title)'s shortcut, so \(taken.title) no longer has it.
+\(combo.display) 原本是“\(taken.title)”的快捷键，现在“\(taken.title)”不再有快捷键。
+
+# 魔法
+=== Enable Magic
+启用魔法
+=== Show Magic at work
+显示魔法的工作过程
+=== Watch the cursors make the edit. Off, the edit appears at once, as one step you can undo.
+观看光标一步步完成剪辑。关闭后，剪辑立刻出现，作为一步可撤销的操作。
+=== Magic makes an edit for you: a quick cut on this Mac, or one Claude, ChatGPT or Gemini works out from what you ask. Off hides the Magic button.
+魔法替你剪辑：在这台 Mac 上快速剪一版，或者由 Claude、ChatGPT、Gemini 按你的要求来剪。关闭后隐藏魔法按钮。
+=== In Magic
+在魔法中
+
+# 编辑 from other apps / AI agents
+=== Let AI apps edit in Editroom
+允许 AI 应用在 Editroom 里剪辑
+=== Editing from other apps
+从其他应用发起编辑
+=== Connected apps use your own plan with each app; no API key needed. Disconnecting stops Editroom answering that app, for Magic and for edits you ask for in the app.
+已连接的应用使用你自己在各应用的订阅；无需 API 密钥。断开后，Editroom 不再响应该应用，无论是魔法还是你在该应用里要求的剪辑。
+=== Off: no app can reach Editroom, and Magic only makes quick cuts on this Mac.
+关闭：任何应用都连不上 Editroom，魔法只能在这台 Mac 上快速剪辑。
+=== On: connected apps can edit here, with their own cursor, and every change can be undone. Only apps on this Mac can reach Editroom.
+开启：已连接的应用可以在这里剪辑，有它们自己的光标，每一步更改都能撤销。只有这台 Mac 上的应用能连上 Editroom。
+=== Working now:
+当前有效：
+=== Connected
+已连接
+=== Not connected
+未连接
+=== Not on this Mac
+不在这台 Mac 上
+=== Connect
+连接
+=== Connect \(kind.name)
+连接 \(kind.name)
+=== Connect another AI app
+连接其他 AI 应用
+=== Disconnect
+断开连接
+=== Try again
+重试
+=== One moment…
+请稍候…
+=== Copy Prompt
+拷贝提示词
+=== Copied
+已拷贝
+=== Using a different AI app? Copy this prompt and paste it in, and it connects itself and can start editing.
+用的是别的 AI 应用？拷贝这段提示词粘贴进去，它就会自行连接并开始剪辑。
+=== Click Install in the Claude app to finish ·
+在 Claude 应用里点“安装”完成 ·
+=== For Magic, also
+魔法还需要
+=== get the Antigravity CLI
+获取 Antigravity 命令行工具
+=== Through \(via) ·
+通过\(via) ·
+=== the Claude app
+Claude 应用
+=== the ChatGPT app
+ChatGPT 应用
+=== Uses your \(kind.name) plan
+使用你的 \(kind.name) 订阅
+=== Uses your \(kind == .gemini ? "Google" : kind.name) plan through \(via) ·
+使用你的 \(kind == .gemini ? "Google" : kind.name) 订阅，通过\(via) ·
+
+# 更新
+=== Software Update
+软件更新
+=== Installed version
+已安装版本
+=== Last checked
+上次检查
+=== Never
+从未
+=== Check for updates automatically
+自动检查更新
+=== This build doesn't check for updates.
+这个版本不检查更新。
+=== Release Notes
+版本说明
+=== Each update lists what's new before you install it. Every version's notes are on GitHub.
+每次更新在安装前都会列出更新内容。每个版本的说明都在 GitHub 上。
+=== View GitHub Releases
+在 GitHub 查看版本
+=== Development
+开发版

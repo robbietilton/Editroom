@@ -702,7 +702,13 @@ final class EditorModel: ObservableObject {
         if args.contains("--open") || args.contains("--selftest") {
             return dir.appendingPathComponent(slot.isEmpty ? "Untitled (test).room" : "Untitled (test) \(slot).room")
         }
+        #if EDITROOM_CN
+        // Built as "Editroom CN" by scripts/build-cn.sh, to run beside the original: its own copies, so an empty
+        // tab here never removes the original's unsaved work, or the other way round.
+        return dir.appendingPathComponent(slot.isEmpty ? "Untitled CN.room" : "Untitled CN \(slot).room")
+        #else
         return dir.appendingPathComponent(slot.isEmpty ? "Untitled.room" : "Untitled \(slot).room")
+        #endif
     }
 
     /// This tab's own name for a setting it keeps between launches.

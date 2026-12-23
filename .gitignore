@@ -2,6 +2,7 @@
 xcuserdata/
 DerivedData/
 build/
+__pycache__/
 *.xcuserstate
 .claude/
 

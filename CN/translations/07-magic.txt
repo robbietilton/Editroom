@@ -1,0 +1,359 @@
+# 魔法面板、AI 状态文字、思考动画里的字幕、历史记录里的步骤名。
+=== Effort
+思考力度
+=== History
+历史记录
+=== Ideas
+灵感
+=== Improve
+优化
+=== Create
+创建
+=== Make it
+开始制作
+=== Done
+完成
+=== Sound
+声音
+=== Story
+故事
+=== Vlog
+Vlog
+=== Timelapse
+延时
+=== Quick cut
+快剪
+=== Highlight reel
+精华集锦
+=== 30-second highlight
+30 秒精华
+=== Vertical reel
+竖屏短片
+=== Slow and calm
+舒缓
+=== Tighten it
+收紧
+=== Clean it up
+精简一下
+=== Smooth it out
+顺滑一下
+=== Even out levels
+拉平电平
+=== Cut to the beat
+卡点剪辑
+=== One look
+统一风格
+=== Music and levels
+音乐与电平
+=== Find music
+寻找音乐
+=== Select clips first
+请先选择片段
+=== Local couldn't read that
+本地没看懂这个要求
+=== Add Model…
+添加模型…
+=== Open Claude
+打开 Claude
+=== Open Claude again
+重新打开 Claude
+=== Open Claude Code once
+打开一次 Claude Code
+=== Open Antigravity
+打开 Antigravity
+=== Finish in the Claude app
+在 Claude 应用里完成
+=== Get the \(kind.app.title) app
+获取 \(kind.app.title) 应用
+=== Get the Antigravity CLI
+获取 Antigravity 命令行工具
+=== Download \(kind.app.title)
+下载 \(kind.app.title)
+=== Apple Intelligence, on this Mac
+这台 Mac 上的苹果智能
+=== On this Mac
+在这台 Mac 上
+=== Which AI and model makes the edit
+由哪个 AI 和哪个模型来剪
+=== How hard \(kind.name) thinks: higher is slower and uses more of your plan
+\(kind.name) 思考的投入程度：越高越慢，占用你的订阅额度也越多
+=== Uses your \(kind == .gemini ? "Google" : kind.name) plan
+使用你的 \(kind == .gemini ? "Google" : kind.name) 订阅
+=== Sign In
+登录
+=== Sign in to Antigravity
+登录 Antigravity
+=== Sign in to \(kind.name)
+登录 \(kind.name)
+=== Sign in to \(kind.name) again
+重新登录 \(kind.name)
+=== Signing in didn't finish.
+登录没有完成。
+=== Couldn't start Magic
+无法启动魔法
+=== Couldn't start \(kind.name)
+无法启动 \(kind.name)
+=== Editroom couldn't open its connection for \(kind.name).
+Editroom 无法为 \(kind.name) 建立连接。
+=== \(kind.name) couldn't make the edit
+\(kind.name) 无法完成这次剪辑
+=== \(kind.name) didn't change anything.
+\(kind.name) 没有做任何更改。
+=== \(kind.name) isn't signed in
+\(kind.name) 尚未登录
+=== \(kind.name) is starting
+\(kind.name) 正在启动
+=== \(kind.name) is thinking
+\(kind.name) 正在思考
+=== Claude stopped (\(json["subtype"] as? String ?? "error")).
+Claude 停止了（\(json["subtype"] as? String ?? "error")）。
+=== ChatGPT stopped.
+ChatGPT 停止了。
+=== Gemini stopped (\(status.lowercased())).
+Gemini 停止了（\(status.lowercased())）。
+=== It stopped (code \(code)).
+它停止了（代码 \(code)）。
+=== Claude Code's sign-in on this Mac has expired. Sign in again in your browser, and Magic will try your request again.
+这台 Mac 上 Claude Code 的登录已过期。请在浏览器里重新登录，魔法会重试你的请求。
+=== Codex's sign-in on this Mac has expired. Sign in again in your browser, and Magic will try your request again.
+这台 Mac 上 Codex 的登录已过期。请在浏览器里重新登录，魔法会重试你的请求。
+=== Magic uses Claude through Claude Code on this Mac, with your Claude plan. It needs signing in once, in your browser.
+魔法通过这台 Mac 上的 Claude Code 使用 Claude，走你的 Claude 订阅。只需在浏览器里登录一次。
+=== Magic uses ChatGPT through Codex, which comes with the ChatGPT app, with your ChatGPT plan. It needs signing in once, in your browser.
+魔法通过 Codex 使用 ChatGPT（Codex 随 ChatGPT 应用一起提供），走你的 ChatGPT 订阅。只需在浏览器里登录一次。
+=== Magic uses Gemini through Antigravity, with your Google plan. Open Antigravity, sign in there, then try again.
+魔法通过 Antigravity 使用 Gemini，走你的 Google 订阅。请打开 Antigravity 并在里面登录，然后再试。
+=== Magic runs Gemini with Antigravity's command-line agent and your Antigravity sign-in. Install it once, then come back.
+魔法通过 Antigravity 的命令行代理和你的 Antigravity 登录来运行 Gemini。安装一次，然后再回来。
+=== Magic uses Claude Code, which comes with the Claude app. Open the Claude app's Code tab once, then come back.
+魔法使用 Claude Code，它随 Claude 应用一起提供。在 Claude 应用里打开一次 Code 标签页，然后再回来。
+=== Let Claude edit for you, with your Claude plan. Nothing is shared until you ask it to make an edit.
+让 Claude 用你的 Claude 订阅替你剪辑。在你要求它剪辑之前，不会共享任何内容。
+=== Let ChatGPT edit for you, with your ChatGPT plan. Nothing is shared until you ask it to make an edit.
+让 ChatGPT 用你的 ChatGPT 订阅替你剪辑。在你要求它剪辑之前，不会共享任何内容。
+=== Let Gemini edit for you, with your Google plan. It works through Antigravity on this Mac.
+让 Gemini 用你的 Google 订阅替你剪辑。它通过这台 Mac 上的 Antigravity 工作。
+=== Claude edits for you through the Claude app on this Mac. Install it, then come back to connect.
+Claude 通过这台 Mac 上的 Claude 应用替你剪辑。请先安装，再回来连接。
+=== ChatGPT edits for you through the ChatGPT app on this Mac. Install it, then come back to connect.
+ChatGPT 通过这台 Mac 上的 ChatGPT 应用替你剪辑。请先安装，再回来连接。
+=== Gemini edits for you through Google's Antigravity app on this Mac. Install it, then come back to connect.
+Gemini 通过这台 Mac 上的 Google Antigravity 应用替你剪辑。请先安装，再回来连接。
+=== Claude is asking whether to add Editroom. Click Install there and this updates by itself.
+Claude 正在询问是否添加 Editroom。请在那边点“安装”，这里会自动更新。
+
+# “名字 + 正在做的事”：后面正好 4 个字，ContentView 按这个长度把前缀切掉
+=== @Magic/MagicAgent.swift \(kind.name) is 
+\(kind.name) 现在正
+=== @UI/ContentView.swift \(name) is 
+\(name) 现在正
+=== @Magic/MagicAgent.swift reading
+读取素材
+=== @Magic/MagicAgent.swift watching
+观看素材
+=== @Magic/MagicAgent.swift noting
+记录笔记
+=== @Magic/MagicAgent.swift studying
+分析素材
+=== @Magic/MagicAgent.swift listening
+聆听台词
+=== @Magic/MagicAgent.swift cutting
+剪辑
+=== @Magic/MagicAgent.swift grading
+调色
+=== @Magic/MagicAgent.swift titling
+加标题
+=== @Magic/MagicAgent.swift searching
+搜索
+=== @Magic/MagicAgent.swift marking
+打标记
+=== @Magic/MagicAgent.swift editing
+调整画面
+=== @Magic/MagicAgent.swift finishing
+收尾
+=== @Magic/MagicAgent.swift checking
+检查
+=== @Magic/MagicAgent.swift thinking
+思考
+
+# 思考力度选项、模型说明
+=== Default
+默认
+=== Fast
+快
+=== Fastest
+最快
+=== Extra high
+很高
+=== Best edits
+剪辑效果最佳
+=== Previous Opus
+上一代 Opus
+=== Most capable
+能力最强
+=== \(sel.count) clip\(sel.count == 1 ? "" : "s"): 
+\(sel.count) 个片段：
+=== \(modelName(for: kind)) · \(Self.effortName(e))
+\(modelName(for: kind)) · \(Self.effortName(e))
+
+# 输入框
+=== What should it make?
+要做什么？
+=== What should change?
+要改什么？
+=== Describe the video you want (length, pace, look, music, vertical), or leave this empty for the best cut.
+描述你想要的视频（时长、节奏、风格、音乐、竖屏），留空则剪出最佳效果。
+=== Describe what to change (length, pace, look, music, vertical), or leave this empty to improve the edit.
+描述要改什么（时长、节奏、风格、音乐、竖屏），留空则优化当前剪辑。
+=== Describe the video you want, or leave this empty and \(kind.name) will make the best video it can from the clips and music in your Media.
+描述你想要的视频，留空则 \(kind.name) 会用素材库里的片段和音乐尽力做出最好的视频。
+=== Describe what to change, or leave this empty and \(kind.name) will make the best video it can from your Media.
+描述要改什么，留空则 \(kind.name) 会用你的素材库尽力做出最好的视频。
+=== Prompts you send show up here.
+你发送的提示词会显示在这里。
+
+# 状态
+=== Listening
+正在聆听
+=== Reading your request
+正在读取你的要求
+=== Analyzing
+分析中
+=== Looking
+查看中
+=== Thinking
+思考中
+=== Press esc to cancel
+按 esc 取消
+=== Analyzing \(done) of \(total)
+正在分析 \(done)/\(total)
+=== while working it out
+正在构思
+
+# 灵感菜单：标题
+=== Marker  ·  \(clock(l.time))
+标记  ·  \(clock(l.time))
+=== \(folders.count) folder\(folders.count == 1 ? "" : "s")  ›
+\(folders.count) 个文件夹  ›
+=== \(markers.count) on the timeline  ›
+时间线上 \(markers.count) 个  ›
+=== \(n) file\(n == 1 ? "" : "s")  ›
+\(n) 个文件  ›
+=== \(onTimeline) on the timeline  ›
+时间线上 \(onTimeline) 个  ›
+=== \(selected) clip\(selected == 1 ? "" : "s")
+\(selected) 个片段
+=== no sub-folders, 
+不含子文件夹， 
+=== the playhead
+播放头
+=== the marked range
+标记范围
+=== the clip 
+片段 
+=== the files \(only ? "directly " : "")in the folder \(f.label) (
+\(f.label) 文件夹里\(only ? "直接" : "")的文件 (
+=== , and \(names.count - 20) more
+，以及另外 \(names.count - 20) 个
+=== \(name) + \(files.count - 1) more
+\(name) 及另外 \(files.count - 1) 个
+
+# 灵感菜单里的示例提示词故意不翻：它们会原样填进输入框，本地模式靠其中的英文关键词来识别要求。
+# 历史记录、思考动画里的步骤名与字幕
+=== Place
+放置
+=== Move
+移动
+=== Trim
+修剪
+=== ✂ Cut
+✂ 剪切
+=== Add
+添加
+=== Music
+音乐
+=== Fade in
+淡入
+=== Fade out
+淡出
+=== Close gaps
+关闭空隙
+=== No transition
+无转场
+=== Cut pauses
+剪掉停顿
+=== Speed ramp
+变速曲线
+=== Slow-mo ramp
+慢动作变速
+=== Slowed
+已减速
+=== Sped up
+已加速
+=== Speed ×%g
+速度 ×%g
+=== Zoom
+推拉缩放
+=== Zoom off
+关闭推拉缩放
+=== Start here
+从这里开始
+=== End here
+在这里结束
+=== Keep range
+只保留范围
+=== Remove range
+移除范围
+=== Cut at range
+在范围处剪切
+=== Play Forwards
+正向播放
+=== Toggle Reverse
+切换倒放
+=== Improved your edit: \(o.summary).
+优化了你的剪辑：\(o.summary)。
+=== Made a %.0f-second cut
+剪出了一个 %.0f 秒的版本
+=== Magic couldn't find anything to make a cut from.
+魔法找不到可以用来剪辑的内容。
+=== \(active) clip\(active == 1 ? "" : "s")
+\(active) 个片段
+=== \(n) clips
+\(n) 个片段
+=== 1 clip
+1 个片段
+=== \(found.clips.count - used) of your clips were too short to use
+有 \(found.clips.count - used) 个片段太短，用不上
+=== fitting every clip in made it %.0f seconds
+把每个片段都放进来后全长 %.0f 秒
+=== your Media only had enough good footage for about \(Int(length.rounded())) seconds
+你的素材库里够好的素材只够剪约 \(Int(length.rounded())) 秒
+=== , cut to the beat
+，跟着节拍卡点
+===  at the end
+ 在结尾
+===  at the start
+ 在开头
+=== GRADE
+调色
+=== remove×\(ids.count)\(r ? " ripple" : "")
+移除×\(ids.count)\(r ? "（波纹）" : "")
+=== \(recipe.mediaNames.joined(separator: ", ")) \(recipe.mediaNames.count == 1 ? "isn't" : "aren't") in your \(improving ? "edit" : "Media"), so there was nothing to keep.
+\(recipe.mediaNames.joined(separator: "、")) 不在你的\(improving ? "剪辑" : "素材库")里，所以没有可保留的内容。
+=== click Export
+点击“导出”
+=== click Magic button
+点击“魔法”按钮
+=== click timeline
+点击时间线
+=== click title strip
+点击标题栏
+=== click viewer
+点击监视器
+
+# 提及列表里的数量与时间范围
+=== \(n) file\(n == 1 ? "" : "s")
+\(n) 个文件
+=== \(clock(r.start)) to \(clock(r.end))
+\(clock(r.start)) 到 \(clock(r.end))
+

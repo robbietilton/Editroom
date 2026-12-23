@@ -1,0 +1,252 @@
+# 本地模式（不靠 AI、按关键词执行）做完一件事后的汇报。它用来识别要求的英文关键词表不在这里，也不该动。
+=== Add audio track
+添加音频轨
+=== Add video track
+添加视频轨
+=== No look
+无风格
+=== No captions
+无字幕
+=== cut to the beat
+跟着节拍卡点
+
+# 添加片段
+=== Added \(list) \(spot.label), \(String(format: "%.1f", added)) seconds.
+添加了 \(list)，\(spot.label)，共 \(String(format: "%.1f", added)) 秒。
+=== \(names.count) clips
+\(names.count) 个片段
+=== at the playhead
+在播放头处
+=== at the marker
+在标记处
+=== before the marked range
+在标记范围之前
+=== after the marked range
+在标记范围之后
+=== @Magic/LocalAdd.swift at the start
+在开头
+=== @Magic/LocalAdd.swift at the end
+在结尾
+=== @Magic/LocalAdd.swift before 
+后面是 
+=== @Magic/LocalAdd.swift after 
+前面是 
+=== the selected clip
+所选片段
+=== the selected clips
+所选的几个片段
+=== the last clip
+最后一个片段
+=== clip \(k)
+第 \(k) 个片段
+=== Every clip in your library is already in the edit. Import more, or name the one to use with @.
+素材库里的片段已经全在剪辑里了。请再导入一些，或用 @ 指定要用的片段。
+=== There's no edit on the timeline to add to.
+时间线上还没有剪辑，没法往里加。
+=== Those are sound files, not clips to show.
+这些是音频文件，不是能显示画面的片段。
+=== Those clips are too short to use.
+这些片段太短，用不了。
+
+# 按描述添加、移动、切分、删除
+=== Added a \(Int(length.rounded()))-second clip of 
+添加了一段 \(Int(length.rounded())) 秒的片段：
+=== the \(recipe.asked) from \(asset.name)
+\(asset.name) 里的\(recipe.asked)
+=== over the last \(Int(length.rounded())) seconds
+叠在最后 \(Int(length.rounded())) 秒上
+=== \(n) \(word)\(n == 1 ? "" : "s")
+\(n) 个片段
+=== Split \(plural(under.count, "clip")) at \(at).
+已在 \(at) 切分 \(plural(under.count, "clip"))。
+=== Ended it at \(at), taking out everything after.
+已让视频在 \(at) 结束，之后的内容都移除了。
+=== Started it at \(at), taking out everything before.
+已让视频从 \(at) 开始，之前的内容都移除了。
+=== Kept just \(span) and took out the rest.
+只保留了 \(span)，其余都移除了。
+=== Took out \(span) and closed the gap.
+移除了 \(span) 并关闭了空隙。
+=== Took out the \(what) and closed the gap.
+移除了\(what)并关闭了空隙。
+=== Moved \(name(ids[0])) to the end.
+已把 \(name(ids[0])) 移到结尾。
+=== Moved \(name(ids[0])) to the start.
+已把 \(name(ids[0])) 移到开头。
+=== Put \(name(ids[0])) \(move == .before ? "in front of" : "after") \(name(ids[1])).
+已把 \(name(ids[0])) 放在 \(name(ids[1])) \(move == .before ? "前面" : "后面")。
+=== Swapped \(name(ids[0])) and \(name(ids[1])).
+已交换了 \(name(ids[0])) 和 \(name(ids[1]))。
+=== gave \(span) the \(look) look
+给 \(span) 套上了“\(look)”风格
+=== gave \(speed == nil ? "the \(what)" : "them") the \(look) look
+给 \(speed == nil ? "\(what)" : "它们") 套上了“\(look)”风格
+=== took the look off
+去掉了风格
+=== took the look off \(span)
+去掉了 \(span) 的风格
+=== set %@ to %g%% speed
+把 %@ 设为 %g%% 速度
+=== set the %@ to %g%% speed
+把%@设为 %g%% 速度
+=== For anything more, use Claude or ChatGPT.
+更多的操作请用 Claude 或 ChatGPT。
+=== At the playhead, Local can split the clips there, or end or start the video there. \(cant)
+在播放头处，本地模式可以在此切分片段，或者让视频从这里开始或结束。\(cant)
+=== Local can take out, keep only, speed up, slow down or give a look to the in/out range. \(cant)
+本地模式可以对入出点范围进行移除、只保留、加速、减速或套用风格。\(cant)
+=== Local can take out, speed up, slow down or give a look to the selected clips. \(cant)
+本地模式可以对所选片段进行移除、加速、减速或套用风格。\(cant)
+=== Local can only move shots on the main video track, and \(name(id)) isn't one. For that, use Claude or ChatGPT.
+本地模式只能移动主视频轨上的镜头，而 \(name(id)) 不在主视频轨上。这需要用 Claude 或 ChatGPT。
+=== That time is past the end of the edit.
+这个时间已经超出了剪辑的结尾。
+=== Nothing comes after the playhead.
+播放头之后没有内容了。
+=== The playhead is at the start, so there's nothing before it.
+播放头已经在开头，前面没有内容。
+=== There's no clip under the playhead to split.
+播放头下面没有可切分的片段。
+=== There's no in/out range set. Mark one with I and O, then ask again.
+没有设置入出点范围。请按 I 和 O 标记一个范围再试。
+=== Nothing was selected. Select clips on the timeline first, then ask again.
+没有选中任何片段。请先在时间线上选中片段再试。
+=== The selected clips are on locked tracks, so nothing was changed.
+所选片段在已锁定的轨道上，所以什么都没改。
+=== The main video track is locked, so nothing was moved.
+主视频轨已锁定，所以什么都没动。
+=== The main video track is locked, so nothing was changed.
+主视频轨已锁定，所以什么都没改。
+=== \(asset.name) is already in your edit.
+\(asset.name) 已经在剪辑里了。
+=== \(name(ids[0])) isn't in the edit, so there's nothing to move.
+\(name(ids[0])) 不在剪辑里，所以没什么可移动的。
+=== \(name(ids[1])) isn't in the edit, so there's nothing to move it next to.
+\(name(ids[1])) 不在剪辑里，所以没法移到它旁边。
+=== \(span) already looks like that.
+\(span) 已经是这个样子了。
+=== The \(what) already \(look == "none" ? "have no look" : "have the \(look!) look").
+\(what)已经\(look == "none" ? "没有风格" : "套用了“\(look!)”风格")。
+=== There's no edit on the timeline to put a title on.
+时间线上还没有剪辑，没法放标题。
+=== Added a title, \u{201C}\(words)\u{201D}, \(place).
+添加了标题“\(words)”，\(place)。
+
+# 变速
+=== \(n) shots
+\(n) 个镜头
+=== the shot
+这个镜头
+=== %@ a moment in %@ to %d%%, easing in and out of it.
+%@%@里的一小段变为 %d%%，平滑进出。
+=== Ramped up to %d%% into %d cut%@ and back down out of %@.
+切入 %d 个切点前加速到 %d%%，离开 %@ 后降回。
+=== There are no cuts between shots to ramp into.
+镜头之间没有可以变速切入的切点。
+=== There are no video shots on the timeline.
+时间线上没有视频镜头。
+
+# 推拉缩放
+=== Zooms in and back out on
+推近再拉远：
+=== Zooms in on
+推近：
+=== Zooms out of
+拉远：
+=== Took the zoom off \(shots).
+去掉了 \(shots) 的推拉缩放。
+=== \(how) \(shots)\(even ? " at a steady pace" : ""). Change it with the zoom button on Scale.
+\(how)\(shots)\(even ? "，匀速" : "")。可以用“缩放”上的推拉按钮修改。
+=== Select a clip, or put the playhead on one, to zoom.
+请先选中一个片段，或把播放头放在某个片段上，才能加推拉缩放。
+
+# 剪停顿
+=== Cut %d pause%@ (%.1f seconds) from %d shot%@ with talking.
+剪掉了 %d 处停顿%@（%.1f 秒），来自 %d 个有说话声的镜头%@。
+# 这一行里的复数 "s"：中文用不着
+=== @Magic/LocalSpeech.swift s
+
+=== Editroom is still listening to your clips. Try again in a moment.
+Editroom 还在聆听你的片段。请稍后再试。
+=== Nobody talks in \(only == nil ? "the edit" : "those clips"), so there were no pauses to cut.
+\(only == nil ? "这支剪辑" : "这些片段")里没有人说话，所以没有可剪的停顿。
+=== The talking is already tight: no pauses long enough to cut.
+说话部分已经很紧凑了：没有足够长的停顿可剪。
+
+# 字幕
+=== Added a caption track, but no speech was heard in \(targets.count == 1 ? "that clip" : "those clips").
+已添加字幕轨，但在\(targets.count == 1 ? "这个片段" : "这几个片段")里没有听到人声。
+=== Added a caption track, but no speech was heard in the cut.
+已添加字幕轨，但剪辑里没有听到人声。
+=== Captioned what's said: \(count) caption\(count == 1 ? "" : "s") on the caption track.
+已为台词配上字幕：字幕轨上共 \(count) 条。
+=== Captioned what's said: \(count) caption\(count == 1 ? "" : "s").
+已为台词配上字幕：共 \(count) 条。
+=== No one talks in the cut, so there are no captions.
+剪辑里没有人说话，所以没有字幕。
+=== Removed the captions.
+已移除字幕。
+=== There are no captions to remove.
+没有可移除的字幕。
+=== There's no one talking to caption. Pick a clip with sound and ask again.
+没有人说话，没法配字幕。请选中一个带声音的片段再试。
+
+# 优化
+=== There's no audio on the timeline to level.
+时间线上没有可拉平的音频。
+=== Your audio clips are already at the same level.
+你的音频片段已经在同一电平上了。
+=== Your edit already looks good; nothing to change.
+你的剪辑已经很好了，没什么可改的。
+=== \(doubled.count) doubled title\(doubled.count == 1 ? "" : "s") out
+去掉了 \(doubled.count) 个重复的标题
+=== \(repeats) repeat\(repeats == 1 ? "" : "s") out
+去掉了 \(repeats) 个重复镜头
+=== \(trimmed) shot\(trimmed == 1 ? "" : "s") \(growing ? "lengthened" : "trimmed")
+\(trimmed) 个镜头\(growing ? "加长" : "修剪")了
+=== \(weakOut) weak shot\(weakOut == 1 ? "" : "s") out
+去掉了 \(weakOut) 个疲软的镜头
+=== added \(effectsPlaced) sound effect\(effectsPlaced == 1 ? "" : "s") on the cuts
+在 \(effectsPlaced) 个切点加了音效
+=== cleared everything else off the timeline
+清空了时间线上的其他内容
+=== every cut already has a sound effect, so there was nowhere new to put one
+每个切点都已经有音效了，没有地方可以再加
+=== it can't be \(Int(target)) seconds long: all the footage in your shots only adds up to about \(Int((target - need).rounded()))
+没法做到 \(Int(target)) 秒：镜头里的素材总共只有大约 \(Int((target - need).rounded())) 秒
+=== kept only \(recipe.mediaNames.joined(separator: ", ")) (\(named) shot\(named == 1 ? "" : "s") out)
+只保留了 \(recipe.mediaNames.joined(separator: "、"))（移除 \(named) 个镜头）
+=== took out \(recipe.mediaNames.joined(separator: ", ")) (\(named) shot\(named == 1 ? "" : "s"))
+移除了 \(recipe.mediaNames.joined(separator: "、"))（\(named) 个镜头）
+=== one look (\(common ?? ""))
+统一风格（\(common ?? "")）
+=== one look (\(look))
+统一风格（\(look)）
+=== one look (\(recipe.look!))
+统一风格（\(recipe.look!)）
+=== set \(n) audio clip\(n == 1 ? "" : "s") to the same level
+把 \(n) 个音频片段设成同一电平
+=== set every clip to %g%% speed (%.1fs to %.1fs)
+把所有片段设为 %g%% 速度（%.1f 秒 → %.1f 秒）
+=== there are no sound effects in your Media (sound files under 10 seconds)
+素材库里没有音效（10 秒以内的音频文件）
+=== there's no music in your Media to add
+素材库里没有可添加的音乐
+
+# 苹果智能
+=== Apple Intelligence couldn't read that: \(error.localizedDescription)
+苹果智能没能理解：\(error.localizedDescription)
+=== Apple Intelligence is still getting ready on this Mac.
+这台 Mac 上的苹果智能还在准备中。
+=== Apple Intelligence isn't available.
+苹果智能不可用。
+=== Describing what you want needs a Mac with Apple Intelligence.
+要用描述来剪辑，需要一台支持苹果智能的 Mac。
+=== Describing what you want needs macOS 26 or later with Apple Intelligence.
+要用描述来剪辑，需要 macOS 26 或更高版本并支持苹果智能。
+=== Turn on Apple Intelligence in System Settings to describe what you want.
+请在系统设置里打开苹果智能，才能用描述来剪辑。
+=== This build can't read a described edit: ask Claude or ChatGPT instead.
+这个版本无法读懂描述式的要求：请改用 Claude 或 ChatGPT。
+=== \(shots)+ shots
+\(shots)+ 个镜头

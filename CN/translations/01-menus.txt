@@ -1,0 +1,185 @@
+# 应用菜单、快捷键动作名称、标签页、关于面板。
+# 术语：片段 clip · 镜头 shot · 轨道 track · 时间线 timeline · 播放头 playhead · 标记 marker · 入点/出点 in/out
+#      叠化 dissolve · 波纹 ripple · 吸附 snapping · 粘边 sticky · 划看 skimming · 定格 freeze frame · 素材库 Media
+
+# 应用菜单
+=== About Editroom
+关于 Editroom
+=== Check for Updates…
+检查更新…
+
+# 文件菜单
+=== New
+新建
+=== Open…
+打开…
+=== Open Recent
+打开最近使用
+=== Clear Menu
+清除菜单
+=== Save
+存储
+=== Save As…
+另存为…
+=== Import Media…
+导入媒体…
+=== Export…
+导出…
+=== Close
+关闭
+
+# 编辑菜单
+=== Undo
+撤销
+=== Redo
+重做
+
+# 片段菜单
+=== Split at Playhead
+在播放头处切分
+=== Add Dissolve
+添加叠化
+=== Even Out Audio Levels
+拉平音频电平
+=== Detach Audio
+分离音频
+=== Duplicate
+创建副本
+=== Freeze Frame
+定格
+=== Reverse
+倒放
+=== Reverse as Group
+整组倒放
+=== Copy Properties
+拷贝属性
+=== Paste Properties
+粘贴属性
+=== Copy Grade
+拷贝调色
+=== Paste Grade
+粘贴调色
+=== Match Sequence to Clip
+序列匹配片段
+=== Reveal in Media
+在素材库中显示
+=== Delete
+删除
+=== Ripple Delete
+波纹删除
+=== Ripple Trim Start to Playhead
+波纹修剪开头至播放头
+=== Ripple Trim End to Playhead
+波纹修剪结尾至播放头
+=== Close All Gaps
+关闭所有空隙
+=== Add Text
+添加文字
+=== Add Solid
+添加纯色
+=== Add Video Track
+添加视频轨
+=== Add Audio Track
+添加音频轨
+
+# 标记菜单
+=== Add Marker
+添加标记
+=== Clear All Markers
+清除全部标记
+=== Set In
+设入点
+=== Set Out
+设出点
+=== Clear In and Out
+清除入点和出点
+
+# 显示菜单
+=== Zoom In
+放大
+=== Zoom Out
+缩小
+=== Zoom to Fit
+缩放适配
+=== Filmstrips
+胶片条
+=== Snapping
+吸附
+=== Sticky Edges
+粘边
+=== Skimming
+划看
+=== Audio Scrubbing
+声音刮擦
+=== Video Scopes
+示波器
+
+# 窗口菜单
+=== Show Previous Tab
+显示上一个标签页
+=== Show Next Tab
+显示下一个标签页
+
+# 标签页右键菜单
+=== Close Tab
+关闭标签页
+=== Close Other Tabs
+关闭其他标签页
+=== Close Tab (\(ShortcutStore.shared.combos(.closeTab).first?.display ?? "⌘W"))
+关闭标签页 (\(ShortcutStore.shared.combos(.closeTab).first?.display ?? "⌘W"))
+=== New Tab (\(ShortcutStore.shared.combos(.new).first?.display ?? "⌘N"))
+新建标签页 (\(ShortcutStore.shared.combos(.new).first?.display ?? "⌘N"))
+
+# 设置 › 快捷键：动作名称
+=== Back One Frame
+后退一帧
+=== Forward One Frame
+前进一帧
+=== Go to Start
+跳到开头
+=== Go to End
+跳到结尾
+=== Loop Playback
+循环播放
+=== Play / Pause
+播放 / 暂停
+=== Previous Edit
+上一个剪辑点
+=== Next Edit
+下一个剪辑点
+=== Full Screen Viewer
+全屏监视器
+=== Select Tool
+选择工具
+=== Cut Tool
+切割工具
+=== Space
+空格
+=== Page Up
+向上翻页
+=== Page Down
+向下翻页
+
+# 设置 › 快捷键：分组名
+=== File
+文件
+=== Tabs
+标签页
+=== Edit
+编辑
+=== Playback
+播放
+=== Tools
+工具
+=== Clip
+片段
+=== Mark
+标记
+=== View
+显示
+
+# 关于面板
+=== Uses 
+使用 
+=== , licensed under the 
+，许可证为 

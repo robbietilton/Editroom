@@ -1,0 +1,147 @@
+# 素材库、监视器、主窗口顶栏。
+=== MEDIA
+素材库
+=== Search
+搜索
+=== Search folder
+搜索文件夹
+=== Searching what's said in your clips
+正在搜索片段里说过的话
+=== No media matches “\(search)”
+没有匹配“\(search)”的素材
+=== Nothing says \(search)
+没有片段说到 \(search)
+=== Import Media (⌘I)
+导入媒体 (⌘I)
+=== or press ⌘I to import  ·  MP4, MOV, MKV, WebM, WAV, MP3, JPG, PNG
+或按 ⌘I 导入  ·  MP4、MOV、MKV、WebM、WAV、MP3、JPG、PNG
+=== Imported media\nappears here
+导入的素材\n会显示在这里
+=== Importing…
+正在导入…
+=== Cancel Import
+取消导入
+=== Cancel \(ids.count) Imports
+取消 \(ids.count) 个导入
+=== Add to Media
+添加到素材库
+=== Add to Timeline
+添加到时间线
+=== Back to Media
+返回素材库
+=== Back to \(tree.name($0))
+返回 \(tree.name($0))
+=== Open
+打开
+=== Photo
+图片
+=== Delete Folder
+删除文件夹
+=== Delete \(pickedCount) Items
+删除 \(pickedCount) 项
+=== Reload Folder from Disk
+从磁盘重新载入文件夹
+=== Reload \(ids.count) Items from Disk
+从磁盘重新载入 \(ids.count) 项
+=== Reload from Disk
+从磁盘重新载入
+=== List
+列表
+=== Thumbnails
+缩略图
+=== View as
+查看方式
+=== \(n) item\(n == 1 ? "" : "s")
+\(n) 项
+=== \(tree.name(folder)) can't be found. Right-click to locate it.
+找不到 \(tree.name(folder))。右键可定位它。
+=== \(tree.name(folder)) · \(tree.count(under: folder)) item\(tree.count(under: folder) == 1 ? "" : "s"). Double-click to open; it follows the folder on your Mac.
+\(tree.name(folder)) · \(tree.count(under: folder)) 项。双击打开；它会跟随你 Mac 上的文件夹。
+=== “\(folder.name)” can't be found
+找不到“\(folder.name)”
+=== Being written by the app it came from (Photos may be fetching it from iCloud). Delete cancels it.
+文件正由来源应用写入（“照片”可能正在从 iCloud 获取）。删除可取消。
+=== Solid: click to add at the playhead, or drag to the timeline
+纯色：点击在播放头处添加，或拖到时间线
+=== Text: click to add at the playhead, or drag to the timeline
+文字：点击在播放头处添加，或拖到时间线
+# 素材列表里的类型标注
+===   ·  Audio
+  ·  音频
+===   ·  Video
+  ·  视频
+
+# 监视器
+=== Fit
+适配
+=== Viewer zoom
+监视器缩放
+=== Click to type a time
+点击输入时间码
+=== Output level, left and right
+输出电平，左声道和右声道
+=== Play / Pause (Space)
+播放 / 暂停 (空格)
+=== Back One Frame (←)
+后退一帧 (←)
+=== Forward One Frame (→)
+前进一帧 (→)
+=== Previous Edit (↑ or ⇧←)
+上一个剪辑点 (↑ 或 ⇧←)
+=== Next Edit (↓ or ⇧→)
+下一个剪辑点 (↓ 或 ⇧→)
+=== Loop Playback (L)
+循环播放 (L)
+=== Full Screen Viewer (F)
+全屏监视器 (F)
+=== Exit Full Screen (F or Esc)
+退出全屏 (F 或 Esc)
+=== Drag media from the library to the timeline
+把素材从素材库拖到时间线
+=== Drop video, audio or images anywhere
+把视频、音频或图片拖到任意位置
+=== or double-click it to add it at the playhead
+或双击它，在播放头处添加
+
+# 顶栏
+=== Export
+导出
+=== Export (\(ShortcutStore.shared.combos(.export).first?.display ?? "⌘E"))
+导出 (\(ShortcutStore.shared.combos(.export).first?.display ?? "⌘E"))
+=== Magic
+魔法
+=== Local
+本地
+=== Magic: have Claude or ChatGPT edit, or make a quick cut
+魔法：让 Claude 或 ChatGPT 来剪，或者快速剪一版
+=== Stop
+停止
+=== Stop Magic (esc)
+停止魔法 (esc)
+=== OK
+好
+=== Import some clips first
+请先导入一些片段
+=== Editing
+编辑中
+
+# 打开/存储面板按钮
+=== Import
+导入
+=== Choose
+选择
+=== Load
+载入
+=== Locate
+定位
+=== Locate…
+定位…
+=== Locate the folder “\(f.name)”
+定位文件夹“\(f.name)”
+=== Locate “\(original.lastPathComponent)”
+定位“\(original.lastPathComponent)”
+
+=== \(hidden.count) more tab\(hidden.count == 1 ? "" : "s")
+另有 \(hidden.count) 个标签页
+=== \($0) speech can't be transcribed on this Mac yet
+这台 Mac 暂时无法转写\($0)语音
