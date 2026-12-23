@@ -266,7 +266,7 @@ private struct SearchField: View {
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(saying ? Theme.text : Theme.textFaint)
                 .help(saying ? "Searching what's said in your clips" : "")
-            TextField(prompt, text: $text)
+            TextField(LocalizedStringKey(prompt), text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
@@ -430,8 +430,14 @@ private struct AssetActions: ViewModifier {
                 if !offline {
                     // Normally automatic (when Editroom comes back to the front); this is for being sure.
                     let ids = picked && pickedCount > 1 ? model.mediaSelection : [asset.id]
-                    Button(ids.count > 1 ? "Reload \(ids.count) Items from Disk" : "Reload from Disk") {
-                        Task { await model.reloadMedia(ids) }
+                    if ids.count > 1 {
+                        Button("Reload \(ids.count) Items from Disk") {
+                            Task { await model.reloadMedia(ids) }
+                        }
+                    } else {
+                        Button("Reload from Disk") {
+                            Task { await model.reloadMedia(ids) }
+                        }
                     }
                 }
                 Divider()
@@ -907,7 +913,11 @@ private struct IncomingActions: ViewModifier {
     func body(content: Content) -> some View {
         content.contextMenu {
             let ids = model.incomingSelection.contains(id) ? model.incomingSelection : [id]
-            Button(ids.count > 1 ? "Cancel \(ids.count) Imports" : "Cancel Import") { model.cancelIncoming(ids) }
+            if ids.count > 1 {
+                Button("Cancel \(ids.count) Imports") { model.cancelIncoming(ids) }
+            } else {
+                Button("Cancel Import") { model.cancelIncoming(ids) }
+            }
         }
     }
 }

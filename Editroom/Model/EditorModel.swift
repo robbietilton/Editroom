@@ -1947,8 +1947,8 @@ final class EditorModel: ObservableObject {
         project.settingsLocked = true
         if asset.width == project.width, asset.height == project.height, fps == project.fps { return }
         let alert = EditroomAlert()
-        alert.messageText = "Match the sequence to “\(asset.name)”?"
-        alert.informativeText = "\(asset.width) × \(asset.height) · \(InspectorView.fpsLabel(fps))\nThe sequence is currently \(project.width) × \(project.height) · \(InspectorView.fpsLabel(project.fps))."
+        alert.messageText = String(format: locStr("Match the sequence to “%@”?"), asset.name)
+        alert.informativeText = String(format: locStr("%lld × %lld · %@\nThe sequence is currently %lld × %lld · %@."), asset.width, asset.height, InspectorView.fpsLabel(fps), project.width, project.height, InspectorView.fpsLabel(project.fps))
         alert.addButton(withTitle: "Match")
         // Esc keeps the sequence as it is.
         alert.addButton(withTitle: "Keep Current").keyEquivalent = "\u{1b}"
@@ -2051,9 +2051,12 @@ final class EditorModel: ObservableObject {
             let names = project.assets.filter { loose.contains($0.id) }.map(\.name) + folders.map { tree.name($0) }
             let alert = EditroomAlert()
             alert.messageText = names.count == 1
-                ? (folders.isEmpty ? "Delete “\(names[0])”?" : "Delete the folder “\(names[0])”?")
-                : "Delete \(names.count) items?"
-            alert.informativeText = "\(clipCount) clip\(clipCount == 1 ? " on the timeline uses" : "s on the timeline use") \(names.count == 1 ? "it" : "them") and will be deleted too. The files stay on your Mac, and Undo brings everything back."
+                ? (folders.isEmpty ? String(format: locStr("Delete “%@”?"), names[0])
+                                   : String(format: locStr("Delete the folder “%@”?"), names[0]))
+                : String(format: locStr("Delete %lld items?"), names.count)
+            alert.informativeText = String(format: locStr(names.count == 1
+                ? "%lld clip on the timeline uses it and will be deleted too. The files stay on your Mac, and Undo brings everything back."
+                : "%lld clips on the timeline use them and will be deleted too. The files stay on your Mac, and Undo brings everything back."), clipCount)
             alert.addButton(withTitle: "Delete")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -2466,8 +2469,8 @@ final class EditorModel: ObservableObject {
             let name = clips.count == 1 ? clips[0].assetID.flatMap { self.project.asset($0)?.name } : nil
             let alert = EditroomAlert()
             alert.messageText = "No speech found"
-            alert.informativeText = (name.map { "Nothing is said in \($0)" } ?? "Nothing is said in the picked clips")
-                + ". Captions come from what's said, and this seems to be only music or other sound."
+            alert.informativeText = (name.map { String(format: locStr("Nothing is said in %@. Captions come from what's said, and this seems to be only music or other sound."), $0) }
+                ?? locStr("Nothing is said in the picked clips. Captions come from what's said, and this seems to be only music or other sound."))
             alert.runModal()
         }
     }
@@ -3256,7 +3259,7 @@ final class EditorModel: ObservableObject {
             if fileURL != nil { autosaveNow(); return true }
             let alert = EditroomAlert()
             alert.messageText = "Discard unsaved changes?"
-            alert.informativeText = "Your changes to “\(title)” will be lost."
+            alert.informativeText = String(format: locStr("Your changes to “%@” will be lost."), title)
             alert.addButton(withTitle: "Discard")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return false }
@@ -3266,7 +3269,7 @@ final class EditorModel: ObservableObject {
         commitLive()
         guard isDirty, !(project.clips.isEmpty && project.assets.isEmpty) else { return true }
         let alert = EditroomAlert()
-        alert.messageText = "Save changes to “\(title)”?"
+        alert.messageText = String(format: locStr("Save changes to “%@”?"), title)
         alert.informativeText = "Your changes will be lost if you don't save them."
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
@@ -3623,8 +3626,10 @@ final class EditorModel: ObservableObject {
         if let f = project.folders?.first(where: { f in !MediaFolder.isFolder(f.path) && missing.contains { MediaFolder.contains(f.path, $0.path) } }) {
             let n = missing.filter { MediaFolder.contains(f.path, $0.path) }.count
             let alert = EditroomAlert()
-            alert.messageText = "The folder “\(f.name)” is missing"
-            alert.informativeText = "\(n) item\(n == 1 ? " in it can't" : "s in it can't") be found. Locate the folder and everything in it is found again."
+            alert.messageText = String(format: locStr("The folder “%@” is missing"), f.name)
+            alert.informativeText = String(format: locStr(n == 1
+                ? "1 item in it can't be found. Locate the folder and everything in it is found again."
+                : "%lld items in it can't be found. Locate the folder and everything in it is found again."), n)
             alert.addButton(withTitle: "Locate…")
             alert.addButton(withTitle: "Not Now")
             if alert.runModal() == .alertFirstButtonReturn { locateFolder(f.id) }
@@ -3632,9 +3637,9 @@ final class EditorModel: ObservableObject {
         }
         let names = missing.prefix(6).map { URL(fileURLWithPath: $0.path).lastPathComponent }
         let alert = EditroomAlert()
-        alert.messageText = missing.count == 1 ? "1 media file is missing" : "\(missing.count) media files are missing"
+        alert.messageText = missing.count == 1 ? locStr("1 media file is missing") : String(format: locStr("%lld media files are missing"), missing.count)
         alert.informativeText = names.joined(separator: "\n") + (missing.count > names.count ? "\n…" : "")
-            + "\n\nLocate one and any others in the same folder are found too."
+            + locStr("\n\nLocate one and any others in the same folder are found too.")
         alert.addButton(withTitle: "Locate…")
         alert.addButton(withTitle: "Not Now")
         if alert.runModal() == .alertFirstButtonReturn { locate(first.id, thenOthers: true) }

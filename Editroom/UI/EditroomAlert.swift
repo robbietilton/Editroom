@@ -1,11 +1,37 @@
 import AppKit
 
+/// Looks a UI string up in Localizable.strings. Titles built with numbers
+/// ("Paste Grade to 3 Clips") fall back to their "%lld" placeholder form.
+func locStr(_ s: String) -> String {
+    let t = NSLocalizedString(s, comment: "")
+    if t != s { return t }
+    guard s.range(of: "\\d", options: .regularExpression) != nil else { return s }
+    let regex = try! NSRegularExpression(pattern: "\\d+")
+    let ns = s as NSString
+    var numbers: [CVarArg] = []
+    regex.enumerateMatches(in: s, range: NSRange(location: 0, length: ns.length)) { m, _, _ in
+        if let m, let n = Int32(ns.substring(with: m.range)) { numbers.append(Int(n)) }
+    }
+    let template = regex.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: ns.length), withTemplate: "%lld")
+    let localizedTemplate = NSLocalizedString(template, comment: "")
+    if localizedTemplate == template { return s }
+    return String(format: localizedTemplate, arguments: numbers)
+}
+
 /// Editroom's alerts: the system's, with dark text on the main button (the one Return presses), which reads
 /// better on its grey than white does. Its colour can't be set here: the system paints it in the accent colour,
 /// which is a mid grey on the dark themes and a light one on Light (Assets › AccentColor).
 final class EditroomAlert: NSAlert {
+    /// Puts the alert's text and buttons through the localization table before showing.
+    private func localizeText() {
+        messageText = locStr(messageText)
+        informativeText = locStr(informativeText)
+        for button in buttons { button.title = locStr(button.title) }
+    }
+
     @discardableResult
     override func runModal() -> NSApplication.ModalResponse {
+        localizeText()
         // Clicks and keys still waiting from before it opened (made while an import kept the app busy, or the
         // click that brought Editroom to the front) were meant for the window behind it: let go of, rather than
         // turned away with macOS's beep once the alert is up.
@@ -67,6 +93,7 @@ final class EditroomAlert: NSAlert {
     }
 
     override func beginSheetModal(for sheetWindow: NSWindow, completionHandler handler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        localizeText()
         styleButtons()
         super.beginSheetModal(for: sheetWindow, completionHandler: handler)
         DispatchQueue.main.async { [weak self] in self?.styleButtons() }
