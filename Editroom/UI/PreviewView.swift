@@ -382,24 +382,50 @@ struct TransportBar: View {
     @ObservedObject private var themes = ThemeStore.shared
     let meters: MeterState
     @Binding var zoom: Double?
-    /// Narrower, the Video Scopes button would run into the playback buttons (it's in the View menu too).
-    @State private var roomy = true
+    /// Width of the bar, used to progressively hide secondary controls so the bar always stays on one row.
+    @State private var barWidth: CGFloat = 1000
+    private var showScopesButton: Bool { barWidth >= 724 }
+    private var showDuration: Bool { barWidth >= 680 }
+    private var showEditJumps: Bool { barWidth >= 576 }
+    private var showFrameSteps: Bool { barWidth >= 504 }
 
     private static let zooms: [(String, Double?)] = [("Fit", nil), ("25%", 0.25), ("50%", 0.5), ("100%", 1), ("200%", 2)]
 
     var body: some View {
         let fps = model.project.fps
-        ZStack {
-            HStack(alignment: .center, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    LiveTimecodeField(clock: clock, fps: fps) { model.seek(to: $0) }
+        TransportBarLayout {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                LiveTimecodeField(clock: clock, fps: fps) { model.seek(to: $0) }
+                if showDuration {
                     Text("/ " + Timecode.string(model.project.duration, fps: fps))
                         .font(Theme.mono(11.5, .regular))
                         .foregroundStyle(Theme.textFaint)
+                        .lineLimit(1)
                 }
-                Spacer()
+            }
+            .fixedSize()
+
+            HStack(alignment: .center, spacing: 4) {
+                if showEditJumps {
+                    IconButton(symbol: "backward.end.fill", size: 32, help: "Previous Edit (↑ or ⇧←)") { model.jumpToEdit(forward: false) }
+                }
+                if showFrameSteps {
+                    IconButton(symbol: "backward.frame.fill", size: 32, help: "Back One Frame (←)") { model.step(frames: -1) }
+                }
+                PlayButton(playing: model.isPlaying) { model.togglePlay() }
+                    .padding(.horizontal, 10)
+                if showFrameSteps {
+                    IconButton(symbol: "forward.frame.fill", size: 32, help: "Forward One Frame (→)") { model.step(frames: 1) }
+                }
+                if showEditJumps {
+                    IconButton(symbol: "forward.end.fill", size: 32, help: "Next Edit (↓ or ⇧→)") { model.jumpToEdit(forward: true) }
+                }
+            }
+            .fixedSize()
+
+            HStack(alignment: .center, spacing: 10) {
                 IconButton(symbol: "repeat", active: model.loop, size: 28, help: "Loop Playback (L)") { model.loop.toggle() }
-                if roomy && !model.viewerOnly {
+                if showScopesButton && !model.viewerOnly {
                     IconButton(symbol: "scopes", active: model.showScopes, size: 28, help: "Video Scopes") { model.showScopes.toggle() }
                 }
                 // Output level, left and right.
@@ -436,18 +462,38 @@ struct TransportBar: View {
                     model.toggleViewerFullScreen()
                 }
             }
-            HStack(alignment: .center, spacing: 4) {
-                IconButton(symbol: "backward.end.fill", size: 32, help: "Previous Edit (↑ or ⇧←)") { model.jumpToEdit(forward: false) }
-                IconButton(symbol: "backward.frame.fill", size: 32, help: "Back One Frame (←)") { model.step(frames: -1) }
-                PlayButton(playing: model.isPlaying) { model.togglePlay() }
-                    .padding(.horizontal, 10)
-                IconButton(symbol: "forward.frame.fill", size: 32, help: "Forward One Frame (→)") { model.step(frames: 1) }
-                IconButton(symbol: "forward.end.fill", size: 32, help: "Next Edit (↓ or ⇧→)") { model.jumpToEdit(forward: true) }
-            }
+            .fixedSize()
         }
         .padding(.horizontal, 16)
-        .frame(height: 76)
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 620 } action: { roomy = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+    }
+}
+
+/// Keeps the timecode, playback controls, and viewer tools on one horizontal line,
+/// centering playback controls when clear of both sides and clamping cleanly into the open gap otherwise.
+private struct TransportBarLayout: Layout {
+    var spacing: CGFloat = 12
+    var rowHeight: CGFloat = 76
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let minWidth = subviews.reduce(CGFloat(0)) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * 2
+        return CGSize(width: proposal.width ?? minWidth, height: rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let leading = subviews[0].sizeThatFits(.unspecified)
+        let center = subviews[1].sizeThatFits(.unspecified)
+        let trailing = subviews[2].sizeThatFits(.unspecified)
+        let y = bounds.midY
+
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: y), anchor: .leading, proposal: ProposedViewSize(leading))
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: y), anchor: .trailing, proposal: ProposedViewSize(trailing))
+
+        let minCenterX = bounds.minX + leading.width + spacing + center.width / 2
+        let maxCenterX = bounds.maxX - trailing.width - spacing - center.width / 2
+        let centerX = minCenterX <= maxCenterX ? min(max(bounds.midX, minCenterX), maxCenterX) : (minCenterX + maxCenterX) / 2
+        subviews[1].place(at: CGPoint(x: centerX, y: y), anchor: .center, proposal: ProposedViewSize(center))
     }
 }
 
