@@ -193,15 +193,62 @@ private struct EditorToolbarRow: View {
     }
 }
 
-/// The toolbar item spans the window. Pass only the space between its controls to AppKit.
+/// The toolbar item spans the window. Pass only the space between its controls to AppKit,
+/// and respect macOS's title-bar double-click preference (zoom/fill or minimize).
 private struct ToolbarDragArea: NSViewRepresentable {
     func makeNSView(context: Context) -> DragView { DragView() }
     func updateNSView(_ view: DragView, context: Context) {}
 
     final class DragView: NSView {
+        private var pendingDoubleClick: (event: NSEvent, point: NSPoint)?
+
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
         override func mouseDown(with event: NSEvent) {
+            pendingDoubleClick = nil
+            if event.clickCount == 2,
+               let window,
+               window.attachedSheet == nil,
+               !window.styleMask.contains(.fullScreen),
+               event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+               Self.doubleClickAction != "None" {
+                pendingDoubleClick = (event, event.locationInWindow)
+                return
+            }
             window?.performDrag(with: event)
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let pending = pendingDoubleClick else { return }
+            let point = event.locationInWindow
+            guard hypot(point.x - pending.point.x, point.y - pending.point.y) >= 4 else { return }
+            pendingDoubleClick = nil
+            window?.performDrag(with: pending.event)
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            guard let pending = pendingDoubleClick else { return }
+            pendingDoubleClick = nil
+            let point = event.locationInWindow
+            guard hypot(point.x - pending.point.x, point.y - pending.point.y) < 4,
+                  let window,
+                  window.attachedSheet == nil,
+                  !window.styleMask.contains(.fullScreen) else {
+                return
+            }
+            switch Self.doubleClickAction {
+            case "None":
+                break
+            case "Minimize":
+                window.miniaturize(nil)
+            default:
+                window.performZoom(nil)
+            }
+        }
+
+        private static var doubleClickAction: String {
+            UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")
+                ?? (UserDefaults.standard.bool(forKey: "AppleMiniaturizeOnDoubleClick") ? "Minimize" : "Maximize")
         }
     }
 }
