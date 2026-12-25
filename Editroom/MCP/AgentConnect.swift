@@ -233,6 +233,10 @@ final class AgentConnect: ObservableObject {
     /// Editroom moved, or a new copy runs from somewhere else: the launchers the AI apps already have
     /// are pointed at this copy (once a launch), so they don't go on starting an old one.
     private func followMove() {
+        #if EDITROOM_CN
+        // Built as "Editroom CN" by scripts/build-cn.sh, to run beside the original: the launchers the AI
+        // apps have are the original's, so they are left as it wrote them and go on starting the original.
+        #else
         guard !Self.followed, !CommandLine.arguments.contains("--selftest") else { return }
         Self.followed = true
         let fm = FileManager.default
@@ -251,8 +255,9 @@ final class AgentConnect: ObservableObject {
             let want = Self.launcherScript(from: from)
             guard now != want else { continue }
             try? want.write(to: url, atomically: true, encoding: .utf8)
-            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try? fm.setAttributes([.posixPermissions: 0o755], ofAtPath: url.path)
         }
+        #endif
     }
 
     // MARK: Antigravity (its MCP servers file)

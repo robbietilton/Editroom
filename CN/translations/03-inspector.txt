@@ -1,0 +1,381 @@
+# 检查器（右侧属性面板）、示波器，以及只在检查器里显示的名字：分区名、混合模式、转场类型。
+=== Add effect
+添加效果
+=== Clip properties
+片段属性
+=== Sequence
+序列
+=== Transform
+变换
+=== Grade
+调色
+=== Look
+风格
+=== Hue/Saturation
+色相/饱和度
+=== Levels
+色阶
+=== Grain
+颗粒
+=== Mask
+蒙版
+=== Green Screen
+绿幕抠像
+=== Drop Shadow
+投影
+=== Blend
+混合模式
+=== Voice Isolation
+人声隔离
+=== Equalizer
+均衡器
+=== Video fade
+视频淡入淡出
+=== Audio fade
+音频淡入淡出
+=== Fade
+淡入淡出
+=== Fade In
+淡入
+=== Fade Out
+淡出
+=== Solid
+纯色
+=== Text
+文字
+=== Outline
+描边
+=== Shadow
+阴影
+=== Title Position
+标题位置
+=== Frame
+画幅
+=== Frame rate
+帧速率
+=== Dynamic range
+动态范围
+=== Transitions
+转场
+=== Dissolve
+叠化
+=== Dip to Black
+黑场过渡
+=== Wipe
+划像
+=== None
+无
+=== Needs media beyond the cut to blend; try Dip to Black.
+叠化需要切点之外还有可用素材；请试试黑场过渡。
+=== None of these clips meet another on their track.
+这些片段在各自轨道上都没有相邻的片段。
+=== Shortened to %.2fs: no more media beyond the cut.
+已缩短至 %.2f 秒：切点之外没有更多素材了。
+=== \(short) of these \(short == 1 ? "is" : "are") shorter: no more media beyond the cut.
+其中 \(short) 个片段已缩短：切点之外没有更多素材了。
+=== Matches the first video you import.
+与你导入的第一个视频一致。
+=== HDR footage is converted to SDR.
+HDR 素材会被转换为 SDR。
+=== HDR footage keeps its bright highlights and exports as 10\u{2011}bit HEVC.
+HDR 素材保留明亮的高光，并以 10\u{2011}bit HEVC 导出。
+
+# 通用参数
+=== Scale
+缩放
+=== Opacity
+不透明度
+=== Speed
+速度
+=== Volume
+音量
+=== Length
+长度
+=== Size
+大小
+=== Width
+宽度
+=== Amount
+强度
+=== Intensity
+强度
+=== Angle
+角度
+=== Distance
+位移
+=== Blur
+模糊
+=== Feather
+羽化
+=== Corners
+圆角
+=== Roughness
+粗糙度
+=== Chroma
+色彩
+=== Mode
+模式
+=== Style
+样式
+=== Reset
+复位
+=== Reset All
+全部复位
+=== On
+开
+=== Off
+关
+=== Show
+显示
+=== Hide
+隐藏
+=== From
+从
+=== To
+到
+=== Custom
+自定义
+=== Flat
+标准
+=== Log
+Log
+=== Saturate
+饱和度
+=== Exposure
+曝光
+=== Contrast
+对比度
+=== Hue
+色相
+=== Saturation
+饱和度
+=== Lightness
+明度
+=== Highlights
+高光
+=== Midtones
+中间调
+=== Shadows
+阴影
+=== Temp
+色温
+=== Tint
+色调
+=== Black
+黑色
+=== White
+白色
+=== Green
+绿色
+=== Blue
+蓝色
+
+# 变速与推拉缩放
+=== Speed ramp: ease into and out of the speed
+变速曲线：平滑进入和退出该速度
+=== Remove the speed ramp
+移除变速曲线
+=== Ease from one speed into another
+从一个速度平滑过渡到另一个速度
+=== Ease into the speed and back out
+平滑进入该速度，再平滑退出
+=== How long the clip plays with its ramp
+片段按变速曲线播放的时长
+=== Zoom: move between the full frame and this scale over the clip
+推拉缩放：片段内在全画面与此缩放之间移动
+=== Remove the zoom
+移除推拉缩放
+=== Zoom in
+推近
+=== Zoom out
+拉远
+=== Zoom in, hold, and back out
+推近，停留，再拉远
+=== Animate X: pan across the frame over the clip
+X 轴动画：片段内画面横向平移
+=== Animate Y: tilt across the frame over the clip
+Y 轴动画：片段内画面纵向平移
+=== Remove the X animation
+移除 X 轴动画
+=== Remove the Y animation
+移除 Y 轴动画
+=== Move from start to target
+从起点移到目标
+=== Move from target back to start
+从目标移回起点
+=== Move to target, hold, and back
+移到目标，停留，再返回
+=== Linear: moves at an even pace
+线性：匀速移动
+=== Smooth: eases into and out of each move
+平滑：每次移动都缓入缓出
+
+# 文字
+=== Font
+字体
+=== Search fonts
+搜索字体
+=== No fonts match
+没有匹配的字体
+=== Weight
+字重
+=== Regular
+常规
+=== Bold
+粗体
+=== Tracking
+字间距
+=== Align
+对齐
+=== Left
+左对齐
+=== Center
+居中
+=== Right
+右对齐
+=== Fill
+填充
+=== Color
+颜色
+=== Colors
+颜色
+=== Which way the shadow falls: 0° up, 90° right, 180° down
+阴影的方向：0° 向上，90° 向右，180° 向下
+=== Drag to brighten or darken the \(title.lowercased()). Double-click to reset.
+拖动可提亮或压暗\(title.lowercased())。双击复位。
+=== Drag to tint \(title.lowercased()). Double-click to reset.
+拖动可给\(title.lowercased())着色。双击复位。
+
+# 音频
+=== Bass
+低音
+=== Mid
+中音
+=== Treble
+高音
+=== Low cut
+低切
+
+# 字幕
+=== Caption
+字幕
+=== Captions
+字幕
+=== \(n) captions
+\(n) 条字幕
+=== Words
+文字
+=== Together
+整体显示
+=== As said
+逐词显示
+=== Word highlight
+逐词高亮
+=== Show each caption whole, or each word as it's said
+整条显示字幕，或说话时逐词显示
+=== Corrections apply wherever this clip is used. Delete removes these words from the captions.
+更正会应用到此片段被用到的所有地方。删除会把这些词从字幕里去掉。
+=== Shows once the clip is smaller than the frame (Transform) or masked.
+片段小于画面（变换）或有蒙版时才会显示。
+=== Listening for what's said in the captioned clips…
+正在聆听所选片段中的台词…
+=== \(language) speech can't be transcribed on this Mac yet. You can choose the speech language in Settings › General.
+这台 Mac 暂时无法转写\(language)语音。可以在“设置 › 通用”里选择语音语言。
+=== Load .cube…
+载入 .cube…
+=== Look expects
+风格所需的素材
+
+# 检查器里的 In/Out 是淡入淡出；时间线标尺上的才是入点、出点
+=== @UI/InspectorView.swift In
+淡入
+=== @UI/InspectorView.swift Out
+淡出
+
+# 抠像的“屏幕色”；混合模式里的 Screen 是“滤色”，见下
+=== @UI/InspectorView.swift Screen
+抠像颜色
+# “System”字体：只改界面，MCP 工具给代理返回的字体名保持 System
+=== @UI/* System
+系统
+
+=== Copy \(title)
+拷贝\(title)
+=== Paste \(title)
+粘贴\(title)
+=== Paste \(name)
+粘贴\(name)
+=== Remove \(title)
+移除\(title)
+=== Remove Effect
+移除效果
+=== Remove All Effects
+移除全部效果
+=== \(title) options
+\(title)选项
+=== \(groups.count) clips
+\(groups.count) 个片段
+
+# 混合模式（与 Photoshop 的中文译名一致）
+=== Normal
+正常
+=== Multiply
+正片叠底
+=== Color Burn
+颜色加深
+=== Linear Burn
+线性加深
+=== Darken
+变暗
+=== Lighten
+变亮
+=== Color Dodge
+颜色减淡
+=== Overlay
+叠加
+=== Soft Light
+柔光
+=== Hard Light
+强光
+=== Difference
+差值
+=== Exclusion
+排除
+=== Luminosity
+明度
+=== @Model/Project.swift Screen
+滤色
+
+# 缓动曲线
+=== Linear
+线性
+=== Logarithmic
+对数
+=== Exponential
+指数
+
+# 示波器
+=== RGB Parade
+RGB 分量
+=== Vectorscope
+矢量示波器
+=== Waveform
+波形示波器
+=== Brightness across the picture, from black (0) to white (100)
+画面各处的亮度，从黑 (0) 到白 (100)
+=== Red, green and blue across the picture. Uneven channels show a colour cast
+画面各处的红、绿、蓝。通道不均匀说明有偏色
+=== Hue by direction, saturation by distance from the middle. Skin tones fall along the diagonal line
+方向表示色相，离中心的距离表示饱和度。肤色落在对角线上
+
+# 均衡器预设
+=== Background Music
+背景音乐
+=== Clearer Voice
+人声更清晰
+=== Crisper
+更清脆
+=== Fuller
+更饱满
+=== Phone Call
+电话音质

@@ -1,0 +1,13 @@
+# 第二遍补漏。
+=== \(said.dropLast()) — it was already there, so nothing changed.
+\(said.dropLast())——它已经在那儿了，所以什么都没变。
+===  It couldn't do everything you asked: 
+ 它没能完成你要求的全部：
+=== Signing in to \(kind.name)
+正在登录 \(kind.name)
+=== Marker \((project.markers?.count ?? 0) + 1)
+标记 \((project.markers?.count ?? 0) + 1)
+===  (\(recipe.levelSilent.joined(separator: ", ")) \(recipe.levelSilent.count == 1 ? "has" : "have") no sound, so \(recipe.levelSilent.count == 1 ? "it was" : "they were") left as \(recipe.levelSilent.count == 1 ? "it is" : "they are"))
+（\(recipe.levelSilent.joined(separator: "、")) 没有声音，保持原样）
+=== Untitled
+未命名

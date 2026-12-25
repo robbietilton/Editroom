@@ -377,7 +377,7 @@ enum LocalBrain {
         let words = Transcript.tokens(request).filter { $0.count >= 3 && !Self.notThings.contains($0) }
         let named = media.filter { a in pointed.contains(a.id) || Self.named(in: request, media: [a]).count == 1 }
             + showing(words, in: media, shows: shows).filter { a in !pointed.contains(a.id) && Self.named(in: request, media: [a]).count != 1 }
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && !NO_GENERABLE_MACROS
         if #available(macOS 26, *), available {
             let session = LanguageModelSession(instructions: """
             You turn a person's request for editing their video into settings. Set a field ONLY if their \
@@ -413,11 +413,17 @@ enum LocalBrain {
             }
         }
         #endif
+        #if NO_GENERABLE_MACROS
+        throw Failure(message: "This build can't read a described edit: ask Claude or ChatGPT instead.")
+        #else
         throw Failure(message: unavailableReason ?? "Apple Intelligence isn't available.")
+        #endif
     }
 }
 
-#if canImport(FoundationModels)
+#if canImport(FoundationModels) && !NO_GENERABLE_MACROS
+/// `@Generable` and `@Guide` are macros whose compiler plugin, FoundationModelsMacros, ships with Xcode only.
+/// scripts/build-cn.sh, which has only the Command Line Tools, builds without them (NO_GENERABLE_MACROS).
 @available(macOS 26, *)
 @Generable(description: "Settings for editing a video, from the person's request")
 struct RecipeOut {
