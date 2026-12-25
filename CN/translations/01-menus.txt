@@ -37,6 +37,8 @@
 # 片段菜单
 === Split at Playhead
 在播放头处切分
+=== Join Clips
+合并片段
 === Add Dissolve
 添加叠化
 === Even Out Audio Levels
