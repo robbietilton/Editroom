@@ -493,6 +493,7 @@ final class TimelineCanvas: NSView {
 
     override func mouseExited(with event: NSEvent) {
         cursor = .arrow
+        toolTip = nil
         if model.skimTime != nil {
             model.skim(to: nil)
             updateSkimLine()
@@ -526,8 +527,11 @@ final class TimelineCanvas: NSView {
         var newCut: (id: UUID, time: Double)?
         var newCursor = NSCursor.arrow
 
+        var tip: String?
         if p.y < TimelineLayout.ruler {
-            newCursor = .arrow
+            let fromPlayhead = p.x - x(model.playhead)
+            if abs(fromPlayhead) > 6 || fromPlayhead > 1, markerHit(at: p) != nil { newCursor = .pointingHand }
+            tip = markerTip(at: p)
         } else if model.tool == .cut {
             newCursor = Cursors.cut
             if let h = hit(at: p) {
@@ -550,6 +554,7 @@ final class TimelineCanvas: NSView {
             }
         }
 
+        if toolTip != tip { toolTip = tip }
         let changed = newHover?.id != hover?.id || newHover?.zone != hover?.zone
             || newCut?.id != cutHover?.id || newCut?.time != cutHover?.time
         hover = newHover
@@ -572,10 +577,11 @@ final class TimelineCanvas: NSView {
         let extend = event.modifierFlags.contains(.shift)
 
         if p.y < TimelineLayout.ruler {
-            // The playhead sits on top of markers, so near it a click takes the playhead; a marker
-            // under it can still be clicked by its name.
-            let onPlayhead = abs(p.x - x(model.playhead)) <= 6
-            if !onPlayhead, let id = markerHit(at: p) {
+            // The playhead sits on top of markers, so near it a click takes the playhead, except on a flag to its
+            // right: a marker just added at the playhead can still be clicked.
+            let fromPlayhead = p.x - x(model.playhead)
+            let onPlayhead = abs(fromPlayhead) <= 6
+            if !onPlayhead || fromPlayhead > 1, let id = markerHit(at: p) {
                 model.skim(to: nil)
                 drag = .marker(id: id, startX: p.x, moved: false)
                 return
@@ -1218,6 +1224,7 @@ final class TimelineCanvas: NSView {
             if !model.selection.contains(h.clip.id) { model.selection = model.project.linked([h.clip.id]) }
             let t = model.playhead
             menu.addItem(ActionItem("Split at Playhead", enabled: t > h.clip.start && t < h.clip.end) { model.splitAtPlayhead() })
+            menu.addItem(ActionItem("Join Clips", enabled: model.canJoinClips) { model.joinClips() })
             menu.addItem(ActionItem("Detach Audio", enabled: model.selectionIsLinked) { model.detachAudio() })
             menu.addItem(ActionItem("Reveal in Media", enabled: h.clip.assetID.flatMap { model.project.asset($0) } != nil) { model.revealInMedia(h.clip.id) })
             if h.clip.kind.usesSource {
@@ -1696,13 +1703,17 @@ final class TimelineCanvas: NSView {
     }
 
     private func drawReadout(_ ctx: CGContext, project: Project) {
-        // The playhead's time beside its flag while it's being dragged.
+        // The playhead's time beside its flag while it's being dragged, or a marker's, in the marker's colour.
         if let t = scrubReadout ?? (model.showPlayheadTime ? model.playhead : nil) {
-            let text = NSAttributedString(string: Timecode.string(t, fps: project.fps), attributes: Self.readoutAttrs)
+            var tint: UInt32?
+            if case .marker(let id, _, _) = drag { tint = project.markers?.first { $0.id == id }?.tint.hex }
+            var attrs = Self.readoutAttrs
+            if tint != nil { attrs[.foregroundColor] = NSColor(hex: 0x141414) }
+            let text = NSAttributedString(string: Timecode.string(t, fps: project.fps), attributes: attrs)
             let size = text.size()
             var r = CGRect(x: x(t) + 10, y: 4, width: size.width + 12, height: size.height + 4)
             if r.maxX > bounds.width - 4 { r.origin.x = x(t) - 10 - r.width }
-            ctx.setFillColor(Theme.NS.accent.cgColor)
+            ctx.setFillColor((tint.map { NSColor(hex: $0) } ?? Theme.NS.accent).cgColor)
             ctx.addPath(CGPath(roundedRect: r, cornerWidth: 4, cornerHeight: 4, transform: nil))
             ctx.fillPath()
             text.draw(at: CGPoint(x: r.minX + 6, y: r.minY + 2))
@@ -1828,15 +1839,12 @@ final class TimelineCanvas: NSView {
             k += 1
         }
 
-        // Markers: a coloured flag with the name beside it.
-        for m in project.markerList {
-            let mx = x(m.time).rounded()
-            let label = markerLabel(m)
-            guard mx + 12 + label.size().width > 0, mx < bounds.width + 1 else { continue }
+        // Markers: a coloured flag with the name beside it, as much of it as fits.
+        for (m, mx, label, width) in markerLabels(project) {
+            guard mx + 12 + width > 0, mx < bounds.width + 1 else { continue }
             let color = NSColor(hex: m.tint.hex)
-            let size = label.size()
             ctx.setFillColor(Theme.NS.panel.cgColor)
-            ctx.fill(CGRect(x: mx + 1, y: 3, width: size.width + 14, height: ruler - 5))
+            ctx.fill(CGRect(x: mx + 1, y: 3, width: width > 0 ? width + 14 : 9, height: ruler - 5))
             ctx.setFillColor(color.cgColor)
             ctx.fill(CGRect(x: mx, y: 4, width: 1, height: ruler - 5))
             let flag = CGMutablePath()
@@ -1848,7 +1856,7 @@ final class TimelineCanvas: NSView {
             flag.closeSubpath()
             ctx.addPath(flag)
             ctx.fillPath()
-            label.draw(at: CGPoint(x: mx + 11, y: 5))
+            if width > 0 { label.draw(with: CGRect(x: mx + 11, y: 5, width: width, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine]) }
         }
 
         // In/out: the stretch between is lit, with a white bracket at each end.
@@ -1868,22 +1876,40 @@ final class TimelineCanvas: NSView {
         }
     }
 
-    private static var markerAttrs: [NSAttributedString.Key: Any] { [
-        .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .medium),
-        .foregroundColor: Theme.NS.text.withAlphaComponent(0.92),
-    ] }
-
-    private func markerLabel(_ m: Marker) -> NSAttributedString {
-        NSAttributedString(string: m.name, attributes: Self.markerAttrs)
+    private static var markerAttrs: [NSAttributedString.Key: Any] {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        return [.font: NSFont.monospacedSystemFont(ofSize: 10, weight: .medium),
+                .foregroundColor: Theme.NS.text.withAlphaComponent(0.92), .paragraphStyle: style]
     }
 
-    /// The marker whose flag or name is under a point on the ruler (the last drawn wins).
-    private func markerHit(at p: CGPoint) -> UUID? {
-        for m in model.project.markerList.reversed() {
-            let mx = x(m.time)
-            if p.x >= mx - 4, p.x <= mx + 12 + markerLabel(m).size().width { return m.id }
+    /// Each marker with where its flag is and how wide its name is drawn: cut short before the next flag (and when
+    /// it's very long), or 0 with only room for the flag.
+    private func markerLabels(_ project: Project) -> [(marker: Marker, x: CGFloat, label: NSAttributedString, width: CGFloat)] {
+        let markers = project.markerList
+        let attrs = Self.markerAttrs
+        return markers.enumerated().map { i, m in
+            let mx = x(m.time).rounded()
+            let label = NSAttributedString(string: m.name, attributes: attrs)
+            let room = min(150, i + 1 < markers.count ? x(markers[i + 1].time) - mx - 18 : .infinity)
+            let full = ceil(label.size().width)
+            return (m, mx, label, full <= room ? full : room >= 30 ? floor(room) : 0)
         }
-        return nil
+    }
+
+    /// The marker whose flag is under a point on the ruler (the nearest, where flags are close together). Its name isn't
+    /// clicked: that part of the ruler moves the playhead.
+    private func markerHit(at p: CGPoint) -> UUID? {
+        model.project.markerList.map { (id: $0.id, off: abs(p.x - x($0.time) - 4)) }
+            .filter { $0.off <= 8 }.min { $0.off < $1.off }?.id
+    }
+
+    /// The whole name of the marker under a point on the ruler, when it's drawn cut short.
+    private func markerTip(at p: CGPoint) -> String? {
+        let flag = markerHit(at: p)
+        return markerLabels(model.project).last { l in
+            flag.map { $0 == l.marker.id } ?? (p.x >= l.x && p.x <= l.x + 12 + l.width)
+        }.flatMap { $0.width < ceil($0.label.size().width) ? $0.marker.name : nil }
     }
 
     private func rangeEdgeHit(at p: CGPoint) -> Bool? {

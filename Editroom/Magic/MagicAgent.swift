@@ -761,7 +761,7 @@ final class MagicAgent: ObservableObject {
         case "note_media": "noting"
         case "analyze_media": "studying"
         case "get_transcript": "listening"
-        case "add_clip", "trim_clip", "move_clip", "split_clip", "delete_clips", "remove_range", "set_sequence", "add_track": "cutting"
+        case "add_clip", "trim_clip", "move_clip", "split_clip", "delete_clips", "remove_range", "insert_gap", "set_sequence", "add_track": "cutting"
         case "set_grade": "grading"
         case "add_title", "set_title_style": "titling"
         case "search_media": "searching"

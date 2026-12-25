@@ -271,6 +271,7 @@ struct EditroomApp: App {
             }
             CommandMenu("Clip") {
                 Button("Split at Playhead") { model.splitAtPlayhead() }.keyboardShortcut(keys.menu(.split))
+                Button("Join Clips") { model.joinClips() }.disabled(!model.canJoinClips)
                 Button("Add Dissolve") { model.addTransitionAtPlayhead() }.keyboardShortcut(keys.menu(.addDissolve))
                     .disabled(!model.canAddDissolve)
                 Button("Even Out Audio Levels") { model.evenOutLevels() }

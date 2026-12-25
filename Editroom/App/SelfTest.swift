@@ -3231,6 +3231,147 @@ enum SelfTest {
         let playbackSound = await checkPlaybackSound(outDir)
         log("PLAYBACK SOUND \(playbackSound.ok ? "OK" : "FAIL") \(playbackSound.detail)")
         ok = ok && playbackSound.ok
+        // Ripples across every track: a gap put in, a clip made longer and shorter at either end, and Ripple
+        // Delete, with music running underneath, a J-cut and a locked track.
+        func testRippleAllTracks() {
+            var p = Project()
+            p.fps = 25
+            p.assets = []
+            while p.videoTracks.count < 2 { p.videoTracks.append(Track(kind: .video)) }
+            while p.audioTracks.count < 2 { p.audioTracks.append(Track(kind: .audio)) }
+            let v1 = p.videoTracks[0].id, v2 = p.videoTracks[1].id, a1 = p.audioTracks[0].id, a2 = p.audioTracks[1].id
+            func clip(_ t: UUID, _ kind: ClipKind, _ s: Double, _ e: Double, _ link: UUID? = nil) -> Clip {
+                var c = Clip(trackID: t, kind: kind, start: s, duration: e - s); c.linkID = link; return c
+            }
+            // Two scenes cut at 4s, the second's sound starting at 3s; a title in it; music throughout.
+            let one = UUID(), two = UUID()
+            let a = clip(v1, .solid, 0, 4, one), aSound = clip(a1, .audio, 0, 3, one)
+            let b = clip(v1, .solid, 4, 8, two), bSound = clip(a1, .audio, 3, 8, two)
+            let title = clip(v2, .text, 5, 6), music = clip(a2, .audio, 0, 10)
+            p.clips = [a, aSound, b, bSound, title, music]
+            func at(_ q: Project, _ c: Clip) -> [Double] { q.clip(c.id).map { [($0.start * 100).rounded() / 100, ($0.end * 100).rounded() / 100] } ?? [] }
+            func clean(_ q: Project) -> Bool {
+                q.clips.allSatisfy { x in x.duration > 0 && !q.clips.contains { $0.id != x.id && $0.trackID == x.trackID && $0.start < x.end - 1e-6 && $0.end > x.start + 1e-6 } }
+            }
+            var fails: [String] = []
+            func check(_ name: String, _ q: Project, _ good: Bool) {
+                if !good || !clean(q) { fails.append("\(name) \(q.clips.sorted { $0.start < $1.start }.map { "\($0.kind.rawValue) \($0.start)-\($0.end)" })") }
+            }
+            let every = Set([v1, v2, a1, a2])
+            var q = p
+            q.insertGap(at: 2, duration: 1.5, tracks: every)
+            check("gap", q, at(q, a) == [0, 2] && at(q, b) == [5.5, 9.5] && at(q, title) == [6.5, 7.5] && at(q, music) == [0, 2]
+                && q.clips.filter { $0.trackID == a2 }.map(\.end).max() == 11.5)
+            q.rippleRemove(from: 2, to: 3.5, tracks: every)
+            check("gap undone", q, at(q, b) == [4, 8] && at(q, title) == [5, 6] && at(q, bSound) == [3, 8])
+            q = p
+            q.rippleTrim(a, ids: [a.id, aSound.id], start: 0, end: 6)
+            check("longer", q, at(q, a) == [0, 6] && at(q, aSound) == [0, 5] && at(q, b) == [6, 10] && at(q, bSound) == [5, 10]
+                && at(q, title) == [7, 8] && at(q, music) == [0, 10])
+            q = p
+            q.rippleTrim(b, ids: [b.id, bSound.id], start: 4, end: 7)
+            check("shorter", q, at(q, b) == [4, 7] && at(q, bSound) == [3, 7] && at(q, title) == [5, 6])
+            q = p
+            q.rippleTrim(title, ids: [title.id], start: 5.4, end: 6)
+            check("later start", q, at(q, title) == [5, 5.6])
+            q = p
+            q.rippleTrim(b, ids: [b.id, bSound.id], start: 3, end: 8)
+            check("earlier start", q, at(q, b) == [4, 9] && at(q, bSound) == [3, 9] && at(q, title) == [6, 7] && at(q, a) == [0, 4])
+            // Ripple Delete: a shot, with later titles and a sound effect following it and the music left whole.
+            let c3 = UUID(), c = clip(v1, .solid, 8, 12, c3), cSound = clip(a1, .audio, 8, 12, c3), late = clip(v2, .text, 9, 10)
+            let sfx = p.audioTracks.count > 2 ? p.audioTracks[2].id : UUID()
+            if p.audioTracks.count < 3 { var t = Track(kind: .audio); t.id = sfx; p.audioTracks.append(t) }
+            let ding = clip(sfx, .audio, 9, 9.5)
+            var d = p
+            d.clips = [a, clip(a1, .audio, 0, 4, one), b, clip(a1, .audio, 4, 8, two), music, c, cSound, late, ding]
+            q = d
+            q.rippleDelete(ids: q.linked([b.id]))
+            check("delete shot", q, at(q, c) == [4, 8] && at(q, cSound) == [4, 8] && at(q, late) == [5, 6] && at(q, ding) == [5, 5.5]
+                && at(q, music) == [0, 10] && at(q, a) == [0, 4])
+            // A title over a shot: only the titles close up.
+            q = d
+            q.clips.append(title)
+            q.rippleDelete(ids: [title.id])
+            check("delete title", q, at(q, late) == [8, 9] && at(q, c) == [8, 12] && at(q, ding) == [9, 9.5] && at(q, b) == [4, 8])
+            // A shot with a title on it: the titles stay.
+            q = d
+            q.clips.append(title)
+            q.rippleDelete(ids: q.linked([b.id]))
+            check("delete titled shot", q, at(q, title) == [5, 6] && at(q, late) == [9, 10] && at(q, c) == [4, 8] && at(q, ding) == [5, 5.5])
+            // Both picked: they go, and everything follows the shot.
+            q = d
+            q.clips.append(title)
+            q.rippleDelete(ids: q.linked([b.id, title.id]))
+            check("delete both", q, at(q, late) == [5, 6] && at(q, c) == [4, 8])
+            // Two shots apart.
+            q = d
+            q.rippleDelete(ids: q.linked([a.id, c.id]))
+            check("delete two", q, at(q, b) == [0, 4] && at(q, ding) == [5, 5.5])
+            // A video on V2 whose sound is on the music's track doesn't leave it.
+            q = d
+            let pair = UUID(), over = clip(v2, .solid, 13, 14, pair), overSound = clip(a2, .audio, 13, 14, pair)
+            q.clips += [over, overSound]
+            q.rippleDelete(ids: q.linked([b.id]))
+            check("pair stays", q, at(q, over) == [13, 14] && at(q, overSound) == [13, 14] && at(q, c) == [4, 8])
+            q = p
+            q.audioTracks[1].locked = true
+            q.insertGap(at: 2, duration: 1, tracks: every)
+            check("locked", q, at(q, music) == [0, 10] && at(q, b) == [5, 9])
+            log("RIPPLE ALL TRACKS \(fails.isEmpty ? "OK" : "FAIL \(fails.joined(separator: "; "))")")
+            ok = ok && fails.isEmpty
+        }
+        testRippleAllTracks()
+        // Join Clips: a split taken back exactly, zoom, ramp and sound included, and nothing joined that would lose an edit.
+        func testJoinClips() {
+            var p = Project()
+            p.fps = 25
+            let v = p.videoTracks[0].id, s = p.audioTracks[0].id, file = UUID(), link = UUID()
+            var a = Clip(trackID: v, kind: .video, assetID: file, start: 1, duration: 9)
+            a.sourceStart = 2; a.speed = 1.5; a.linkID = link; a.fadeIn = 0.5; a.fadeOut = 1; a.transitionIn = Transition()
+            a.transform = ClipTransform()
+            a.transform?.zoom = ZoomMove(mode: .inOut, from: 1, p1: 1, p2: 3.5, p3: 6, p4: 8)
+            var b = Clip(trackID: s, kind: .audio, assetID: file, start: 1, duration: 9)
+            b.sourceStart = 2; b.speed = 1.5; b.linkID = link; b.gainDB = -3
+            p.clips = [a, b]
+            func close(_ x: Clip?, _ y: Clip) -> Bool {
+                guard let x else { return false }
+                return abs(x.start - y.start) < 1e-6 && abs(x.duration - y.duration) < 1e-6 && abs(x.sourceStart - y.sourceStart) < 1e-6
+                    && x.fadeIn == y.fadeIn && abs(x.fadeOut - y.fadeOut) < 1e-6 && x.transitionIn == y.transitionIn && x.linkID == y.linkID
+                    && abs((x.transform?.zoom?.p2 ?? 0) - (y.transform?.zoom?.p2 ?? 0)) < 1e-6 && abs((x.transform?.zoom?.p4 ?? 0) - (y.transform?.zoom?.p4 ?? 0)) < 1e-6
+            }
+            var fails: [String] = []
+            func check(_ name: String, _ good: Bool) { if !good { fails.append(name) } }
+            var cut = p
+            cut.split(ids: [a.id, b.id], at: 4)
+            cut.split(ids: Set(cut.clips.filter { $0.end > 7 }.map(\.id)), at: 7)
+            check("three pieces", cut.clips.count == 6)
+            var q = cut
+            q.joinClips(Set(q.clips.map(\.id)), near: 0)
+            check("all back", q.clips.count == 2 && close(q.clip(a.id), a) && close(q.clip(b.id), b))
+            q = cut
+            q.joinClips([a.id], near: 4)
+            check("one cut", q.clips.count == 4 && q.clip(a.id)?.end == 7)
+            func refuses(_ name: String, _ change: (inout Project, Int) -> Void) {
+                var q = cut
+                guard let i = q.clips.firstIndex(where: { $0.trackID == v && $0.start == 4 }) else { return check(name, false) }
+                change(&q, i)
+                check(name, !q.canJoin([a.id], near: 4))
+            }
+            refuses("trimmed") { q, i in q.clips[i].sourceStart += 0.5 }
+            refuses("graded") { q, i in var g = ColorGrade(); g.exposure = 1; q.clips[i].grade = g }
+            refuses("moved") { q, i in q.clips[i].start += 1 }
+            refuses("transition") { q, i in q.clips[i].transitionIn = Transition() }
+            refuses("speed") { q, i in q.clips[i].speed = 2 }
+            refuses("unlinked") { q, i in q.clips[i].linkID = nil }
+            refuses("sound changed") { q, i in
+                let l = q.clips[i].linkID
+                if let j = q.clips.firstIndex(where: { $0.linkID == l && $0.kind == .audio }) { q.clips[j].gainDB = 0 }
+            }
+            refuses("locked") { q, _ in q.audioTracks[0].locked = true }
+            log("JOIN CLIPS \(fails.isEmpty ? "OK" : "FAIL \(fails.joined(separator: ", "))")")
+            ok = ok && fails.isEmpty
+        }
+        testJoinClips()
         // Edited while playing, then paused before the edit has taken over (it could quit Editroom); and sound that's
         // stopped while the picture plays starts again.
         func testEditThenPause() async {

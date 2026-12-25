@@ -3,14 +3,17 @@
   <channel>
     <title>Editroom</title>
     <item>
-      <title>Version 1.5.1</title>
-      <pubDate>Tue, 22 Dec 2026 04:39:58 +0000</pubDate>
-      <sparkle:version>46</sparkle:version>
-      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
+      <title>Version 1.6</title>
+      <pubDate>Thu, 24 Dec 2026 04:28:40 +0000</pubDate>
+      <sparkle:version>47</sparkle:version>
+      <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <link>https://github.com/robbietilton/Editroom/releases/tag/v1.5.1</link>
-      <changes><![CDATA[Improved playback stability and sound reliability.]]></changes>
-      <enclosure url="https://github.com/robbietilton/Editroom/releases/download/v1.5.1/Editroom.dmg" sparkle:edSignature="hSfGyw4faijZwSfUUbjQdhFUOWErlH5DwcdGFK3rPS6dUHN10bZY91gYhPfK+FxycTAnV1WM6U5xx7SJt3/gDQ==" length="13500112" type="application/octet-stream"/>
+      <link>https://github.com/robbietilton/Editroom/releases/tag/v1.6</link>
+      <changes><![CDATA[New: Join Clips puts a split clip back together. It's in the Clip menu and when you right-click a clip.
+Ripple Delete now keeps all your tracks in sync.
+Long marker names no longer overlap when you zoom out.
+Fixed a crash that could happen when importing media.]]></changes>
+      <enclosure url="https://github.com/robbietilton/Editroom/releases/download/v1.6/Editroom.dmg" sparkle:edSignature="mtN3lrbeXG6mL/k3DA45RdrvfowMCTXwk/1dIeXqxvflznLbYAWCZaMeIvJGDfS6NaGNEZRxU6/b7d3ShMPKDA==" length="13602412" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>

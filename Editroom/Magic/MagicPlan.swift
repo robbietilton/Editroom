@@ -165,6 +165,7 @@ enum MagicEdit {
                 right.id = newID
                 right.linkID = project.clips[i].linkID == nil ? nil : link
                 right.fadeIn = 0
+                right.transitionIn = nil
                 right.trimHead(to: at)
                 project.clips[i].fadeOut = 0
                 project.clips[i].trimTail(to: at)

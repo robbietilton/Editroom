@@ -439,7 +439,7 @@ enum MCPHandler {
                 ? MagicState.shared.begin(activity: describe(name, args, in: model.project)) : nil
             defer {
                 if let activity { MagicState.shared.finish(activity: activity) }
-                let edits: Set<String> = ["add_clip", "add_title", "move_clip", "trim_clip", "split_clip", "delete_clips", "remove_range", "set_speed", "set_speed_ramp", "set_captions",
+                let edits: Set<String> = ["add_clip", "add_title", "move_clip", "trim_clip", "split_clip", "delete_clips", "remove_range", "insert_gap", "set_speed", "set_speed_ramp", "set_captions",
                                           "set_grade", "set_audio", "set_transition", "set_sequence", "add_track", "history", "download_media",
                                           "set_marker", "delete_markers", "set_in_out", "set_transform", "set_title_style", "freeze_frame",
                                           "reverse_clip", "detach_audio", "duplicate_clip", "set_track", "add_solid", "set_solid_color"]
@@ -506,6 +506,7 @@ enum MCPHandler {
         case "split_clip": return on("splitting", clip())
         case "delete_clips": return "removing clips"
         case "remove_range": return "taking out a stretch"
+        case "insert_gap": return "making room"
         case "duplicate_clip": return on("duplicating", clip())
         case "set_speed", "set_speed_ramp": return on("changing the speed of", clip())
         case "reverse_clip": return on("reversing", clip())
