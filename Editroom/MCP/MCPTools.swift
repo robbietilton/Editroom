@@ -1,4 +1,5 @@
 import AppKit
+import CoreMedia
 import Foundation
 
 struct MCPToolError: Error {
@@ -12,8 +13,10 @@ struct MCPToolError: Error {
 enum MCPTools {
     static let instructions = """
     Editroom is a video editor. Times are in seconds. Video tracks are V1, V2, … (V1 is the bottom; \
-    higher tracks cover lower ones) and audio tracks are A1, A2, …. A video with sound is placed as a \
-    linked pair: moving, trimming or deleting either moves both. Placing, moving or trimming a clip, \
+    higher tracks cover lower ones) and audio tracks are A1, A2, …. Moving, trimming or deleting a video \
+    includes its linked sound. Only the first recording is used unless you choose source_audio_track_ids \
+    from list_media. Keep free space for the picture and every chosen recording. A locked or occupied \
+    track that would separate them blocks the edit. Otherwise placing, moving or trimming a clip, \
     title or solid over another on the same track overwrites what's underneath, as on the timeline. Start with \
     get_project and list_media; analyze_media finds a clip's best moments or a song's beats; \
     look_at_media shows you a clip or photo, and get_frame shows you the cut; search_media finds shots by what they \
@@ -52,11 +55,15 @@ enum MCPTools {
 
     private static func num(_ d: String) -> [String: Any] { ["type": "number", "description": d] }
     private static func str(_ d: String) -> [String: Any] { ["type": "string", "description": d] }
+    private static let sourceAudioIDs: [String: Any] = [
+        "type": "array", "items": ["type": "integer"], "minItems": 1, "uniqueItems": true,
+        "description": "One or more source_audio_tracks ids from list_media for this video. Each gets a separate linked audio track. Choose several only to mix them."
+    ]
 
     static var definitions: [[String: Any]] {
         [
             tool("get_project", "Get project", "The sequence (size, frame rate, length), tracks, and every clip with its id, track, times, source, grade, sound and transition.", readOnly: true),
-            tool("list_media", "List media", "Everything in the library: id, name, kind (video, audio, image), the folder it's in, length, size, frame rate, what it shows, whether people talk in it, and notes saved from looking at it before.", readOnly: true),
+            tool("list_media", "List media", "Everything in the library: id, name, kind (video, audio, image), folder, length, size, frame rate, playable source_audio_tracks, what it shows, speech and notes. If source_audio_loading is true, check again after the file opens.", readOnly: true),
             tool("import_media", "Import media", "Adds files to the library. A folder brings in everything in it (and in folders inside it) and stays linked: files added to it later come in too, and list_media gives each item's folder.", ["paths": ["type": "array", "items": ["type": "string"], "description": "Absolute paths of files or folders."]], required: ["paths"]),
             tool("download_media", "Download media", "Downloads one music or sound file you found online and adds it to the library, ready for add_clip. Give the direct link to the audio file (an .mp3, .m4a or .wav), not a web page. Only for music that's free to use; say where you found it and what its licence allows, which is noted beside the file.",
                  ["url": str("https link to the audio file itself."), "name": str("What to call it, like the track and artist."),
@@ -65,7 +72,8 @@ enum MCPTools {
             tool("analyze_media", "Analyze media", "For a video or photo: its best moments, scored for focus, exposure, color, faces and steadiness. For music: tempo, beats and where bars start. Done on this Mac; cached.",
                  ["asset_id": str("A library item's id."), "moment_length": num("Length of moments to look for, in seconds (default 2).")], required: ["asset_id"], readOnly: true),
             tool("get_transcript", "Get transcript", "What's said in a video or sound file, heard on this Mac: its sentences and pauses with their times in the file (and each word's time if you ask). Use it for anything with people talking: to cut pauses, retakes and filler, keep sentences whole, find a moment by what's said, or put pictures over the talking. Made in the background after import; cached.",
-                 ["asset_id": str("A library item's id."), "words": ["type": "boolean", "description": "Also every word with its start and end (default false)."]], required: ["asset_id"], readOnly: true),
+                 ["asset_id": str("A library item's id."), "source_audio_track_id": ["type": "integer", "description": "Recording id from list_media. Defaults to the first playable recording."],
+                  "words": ["type": "boolean", "description": "Also every word with its start and end (default false)."]], required: ["asset_id"], readOnly: true),
             tool("look_at_media", "Look at media", "Shows you a library item: a photo, or frames from across a video in a grid, each marked with its time in the file. Use it to see what's in each shot before choosing.",
                  ["asset_id": str("A library item's id."), "frames": ["type": "integer", "description": "How many frames from across a video (default 6, at most 12)."],
                   "times": ["type": "array", "items": ["type": "number"], "description": "Or exactly which times in the file to show, in seconds (at most 12)."]],
@@ -74,13 +82,17 @@ enum MCPTools {
                  ["asset_id": str("A library item's id."), "notes": str("What's in it, with times, like \"0-3s girl in a high chair eating noodles; 3-8s close-up, laughing at the camera, best moment 5s; bright kitchen, handheld but steady.\"")],
                  required: ["asset_id", "notes"]),
             tool("get_frame", "Get frame", "A picture of the cut at a time (default: the playhead), 640 pixels on its longer side.", ["time": num("Seconds.")], readOnly: true),
-            tool("add_clip", "Add clip", "Drags a library item onto the timeline. A video with sound brings its audio, linked, on an audio track that's free there (a new one if none is). What's underneath on that track is overwritten; the result lists any clips that were.",
+            tool("add_clip", "Add clip", "Drags a library item onto the timeline. A video brings its first recording on a free audio track. Leave room on the video track for a multi-recording video or an explicit selection. Other placements list any clips they overwrite.",
                  ["asset_id": str("A library item's id."), "start": num("Where on the timeline (default: the end of the track)."),
                   "track": str("V1, V2… for video and photos; A1, A2… for audio (default V1 or A1)."),
+                  "source_audio_track_ids": sourceAudioIDs,
                   "source_start": num("Where in the file to start (default 0)."), "duration": num("How long (default: the rest of the file; 5 for a photo).")],
                  required: ["asset_id"]),
+            tool("set_source_audio_tracks", "Choose source audio", "Sets the complete list of recordings for a linked video. Keeps the levels and effects of recordings that stay and removes the other linked audio clips. Adds tracks if needed.",
+                 ["clip_id": str("The video or one of its linked audio clips."), "source_audio_track_ids": sourceAudioIDs],
+                 required: ["clip_id", "source_audio_track_ids"]),
             tool("add_title", "Add title", "Adds a text title, typed in. What's underneath on that track is overwritten; the result lists any clips that were.", ["text": str("The words."), "start": num("Default 0."), "duration": num("Default 3."), "track": str("A video track (default: one that's free there, above V1).")], required: ["text"]),
-            tool("move_clip", "Move clip", "Moves a clip (and anything linked to it) in time, and optionally to another track of the same kind. What's underneath on that track is overwritten; the result lists any clips that were.", ["clip_id": str("A clip's id."), "start": num("New start."), "track": str("Optional new track.")], required: ["clip_id", "start"]),
+            tool("move_clip", "Move clip", "Moves a clip and its linked clips in time, and optionally to another track of the same kind. Selected source recordings need free space. Other moves list any clips they overwrite.", ["clip_id": str("A clip's id."), "start": num("New start."), "track": str("Optional new track.")], required: ["clip_id", "start"]),
             tool("trim_clip", "Trim clip", "Moves a clip's start and/or end edge on the timeline (and its linked clip's). The source moves with the start edge. An edge pulled out over another clip overwrites it; the result lists any clips that were. With ripple, every track moves instead of being overwritten: a longer clip pushes everything after it later, a shorter one closes the gap, and all tracks stay in sync.", ["clip_id": str("A clip's id."), "start": num("New start edge."), "end": num("New end edge."), "ripple": ["type": "boolean", "description": "Move everything after the clip on every unlocked track by as much (default false). Pulling start earlier keeps the clip where it starts and adds the time after it. Clips already playing at that point, like music, aren't cut when it gets longer."]], required: ["clip_id"]),
             tool("set_speed", "Set speed", "Speeds a clip (and its linked sound) up or slows it down, keeping the same part of the file: 4 plays four times as fast and a quarter as long (a timelapse), 0.5 is slow motion. Clips after it on the track move to stay butted up.",
                  ["clip_id": str("A clip's id."), "speed": num("0.05...100; 1 is normal.")], required: ["clip_id", "speed"]),
@@ -119,7 +131,7 @@ enum MCPTools {
                            "items": ["type": "object", "properties": ["at": ["type": "number", "description": "Timeline seconds inside the caption."],
                                                                      "text": ["type": "string", "description": "What it should say."]],
                                      "required": ["at", "text"]]]]),
-            tool("split_clip", "Split clip", "Cuts a clip (and its linked clip) in two with the blade. Returns the new right-hand pieces.", ["clip_id": str("A clip's id."), "at": num("Timeline time inside the clip.")], required: ["clip_id", "at"]),
+            tool("split_clip", "Split clip", "Cuts a clip and all its linked clips in two with the blade. Returns the new right-hand pieces.", ["clip_id": str("A clip's id."), "at": num("Timeline time inside the clip.")], required: ["clip_id", "at"]),
             tool("delete_clips", "Delete clips", "Deletes clips and anything linked to them. With ripple, the gap closes on those clips' own tracks only; to take a stretch out of the whole film, on every track at once, use remove_range.", ["clip_ids": ["type": "array", "items": ["type": "string"]], "ripple": ["type": "boolean", "description": "Close the gap left behind on the clips' own tracks (default false)."]], required: ["clip_ids"]),
             tool("remove_range", "Remove a stretch of time", "Takes the time from start to end out of the sequence and closes the gap on every track (or only the tracks given), so everything after it moves up together and stays in sync, as Ripple Trim does. Clips crossing start or end are cut there. Locked tracks are left alone.",
                  ["start": num("Where the stretch starts, in seconds."), "end": num("Where it ends."),
@@ -137,7 +149,7 @@ enum MCPTools {
                   "enabled": ["type": "boolean", "description": "false switches the grade off without losing it (not shown or exported); true switches it back on."],
                   "look_expects": str("For Apple Log footage with a .cube look: \"log\" (the default once a .cube is set) gives the look the original Log image, \"rec709\" one already converted, for a LUT made for normal video.")], required: ["clip_ids"]),
             tool("list_looks", "List looks", "The built-in looks for set_grade.", readOnly: true),
-            tool("set_audio", "Set level and fades", "A clip's sound level, and its fades: a sound clip's fade its sound, a video, photo, title or solid's fade its picture (in from black, out to black).", ["clip_id": str("A clip's id."), "gain_db": num("Sound level in dB, -60...12."), "fade_in": num("Seconds."), "fade_out": num("Seconds.")], required: ["clip_id"]),
+            tool("set_audio", "Set level and fades", "Use a linked audio clip's id to adjust just that recording. Fades affect sound on audio clips and the picture on video, photos, titles and solids.", ["clip_id": str("A clip's id."), "gain_db": num("Sound level in dB, -60...12. Set -60 to mute this clip."), "fade_in": num("Seconds."), "fade_out": num("Seconds.")], required: ["clip_id"]),
             tool("set_transition", "Set transition", "A transition into a clip from the clip that ends where it starts on the same track.", ["clip_id": str("The later clip's id."), "kind": ["type": "string", "enum": ["dissolve", "dipToBlack", "wipe", "none"]], "duration": num("Seconds (default 0.5).")], required: ["clip_id", "kind"]),
             tool("add_track", "Add track", "Adds an empty track on top of the others of its kind.", ["kind": ["type": "string", "enum": ["video", "audio"]]], required: ["kind"]),
             tool("set_sequence", "Set sequence", "The frame size, frame rate and dynamic range of the cut.", ["width": ["type": "integer"], "height": ["type": "integer"], "fps": num("23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 100, 119.88 or 120."),
@@ -176,7 +188,7 @@ enum MCPTools {
 
         switch name {
         case "get_project":
-            return json(projectJSON(p, title: model.title, playhead: draft?.playhead ?? model.playhead)
+            return json(projectJSON(p, media: model.media, title: model.title, playhead: draft?.playhead ?? model.playhead)
                 .merging(["path": model.openPath ?? NSNull()]) { $1 })
 
         case "list_media":
@@ -253,7 +265,9 @@ enum MCPTools {
 
         case "get_transcript":
             let asset = try assetArg(args, p)
-            guard asset.kind != .image, let source = model.media.speechSource(asset.id) else {
+            let trackID = try args["source_audio_track_id"].map(sourceAudioID)
+            guard let source = model.media.speechSource(asset.id, trackID: trackID) else {
+                if trackID != nil { throw MCPToolError("That source recording isn't available. Check list_media.") }
                 return json(["asset_id": asset.id.uuidString, "status": "no_sound", "note": "\(asset.name) has no sound."])
             }
             guard Transcripts.available else {
@@ -266,7 +280,9 @@ enum MCPTools {
                 }
                 return json(["asset_id": asset.id.uuidString, "status": "failed", "note": "Couldn't hear what's said in \(asset.name)."])
             }
-            return json(transcriptJSON(t, asset: asset, words: args["words"] as? Bool ?? false))
+            var result = transcriptJSON(t, asset: asset, words: args["words"] as? Bool ?? false)
+            result["source_audio_track_id"] = source.trackID
+            return json(result)
 
         case "look_at_media":
             let asset = try assetArg(args, p)
@@ -308,28 +324,38 @@ enum MCPTools {
             let rest = asset.kind == .image ? 5 : asset.duration - source
             let length = max(1 / p.fps, min((args["duration"] as? Double) ?? rest, asset.kind == .image ? 3600 : rest))
             var edits: [MagicEdit] = []
-            let audioTrack: UUID
-            if audioOnly {
-                audioTrack = track
-            } else if let free = p.freeTrack(.audio, start: p.snapFrame(start), duration: p.snapFrame(length)) {
-                audioTrack = free
-            } else {
-                // Every audio track is busy there: its sound gets a new one, as in the app, and covers nothing.
-                audioTrack = UUID()
-                if asset.hasAudio { edits.append(addTrackEdit(.audio, id: audioTrack)) }
-            }
+            let audioTrack = audioOnly ? track : p.freeTrack(.audio, start: p.snapFrame(start), duration: p.snapFrame(length)) ?? UUID()
             var clips = model.makeClips(.asset(asset.id), at: p.snapFrame(start), videoTrack: audioOnly ? (p.videoTracks.first?.id ?? track) : track,
                                         audioTrack: audioTrack)
             for i in clips.indices {
                 clips[i].sourceStart = asset.kind == .image ? 0 : source
                 clips[i].duration = p.snapFrame(length)
             }
-            guard !clips.isEmpty else { throw MCPToolError("Couldn't make a clip from \(asset.name).") }
+            guard let first = clips.first else { throw MCPToolError("Couldn't make a clip from \(asset.name).") }
+            if asset.kind == .video, (model.media.runtimes[asset.id]?.audioSources.count ?? 0) > 1, p.overlaps(first) {
+                throw MCPToolError("That video track is occupied. Choose another track or start time.")
+            }
+            if args["source_audio_track_ids"] != nil {
+                let edit = try sourceAudioEdit(args, video: first, project: p, media: model.media)
+                edits += edit.newTracks.map { addTrackEdit(.audio, id: $0.id) }
+                clips = [first] + edit.sounds
+            } else if asset.kind == .video, asset.hasAudio, p.track(audioTrack) == nil {
+                edits.append(addTrackEdit(.audio, id: audioTrack))
+            }
             edits.append(.place(clips, asset: asset.id))
             try await perform(edits, model, who, draft)
-            var out: [String: Any] = ["added": clips.map { ["id": $0.id.uuidString, "track": trackName($0.trackID, now()), "start": round3($0.start), "end": round3($0.end)] }]
+            var out: [String: Any] = ["added": clips.map { clipJSON($0, now(), media: model.media) }]
             if asset.kind == .video, !asset.hasAudio { out["note"] = "\(asset.name) has no sound, so no audio clip was added." }
             return json(out) + overwrote(edits)
+
+        case "set_source_audio_tracks":
+            let clip = try clipArg(args, p)
+            guard let link = clip.linkID, let video = p.clips.first(where: { $0.linkID == link && $0.kind == .video }) else {
+                throw MCPToolError("Choose a video with linked sound.")
+            }
+            let edit = try sourceAudioEdit(args, video: video, project: p, media: model.media)
+            try await perform([.change(video.id, "Source audio", edit.apply)], model, who, draft)
+            return json(clipsJSON([video.id] + edit.sounds.map(\.id), now()))
 
         case "add_title":
             let words = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -342,7 +368,7 @@ enum MCPTools {
                 track = try trackArg(name, p, kind: .video)
             } else {
                 // Above the picture: the first video track (not V1) that's free there.
-                let free = p.videoTracks.dropFirst().first { t in !p.clips.contains { $0.trackID == t.id && $0.start < start + length && $0.end > start } }
+                let free = p.videoTracks.dropFirst().first { t in !t.locked && !p.clips.contains { $0.trackID == t.id && $0.start < start + length && $0.end > start } }
                 if let t = free?.id {
                     track = t
                 } else if draft != nil {
@@ -367,14 +393,14 @@ enum MCPTools {
             if let name = args["track"] as? String {
                 tracks[c.id] = try trackArg(name, p, kind: c.kind.trackKind)
             }
-            let ids = Array(p.unlocked(p.linked([c.id])))
+            let ids = Array(try linkedGroup(c, p))
             let edits = [MagicEdit.move(ids, from: c.start, to: p.snapFrame(start), tracks: tracks)]
             try await perform(edits, model, who, draft)
             return json(clipsJSON(ids, now())) + overwrote(edits)
 
         case "trim_clip":
             let c = try clipArg(args, p)
-            let ids = Array(p.unlocked(p.linked([c.id])))
+            let ids = Array(try linkedGroup(c, p))
             var edits: [MagicEdit] = []
             var newStart = c.start, newEnd = c.end
             if let s = args["start"] as? Double {
@@ -390,7 +416,8 @@ enum MCPTools {
             guard newEnd - newStart >= 1 / p.fps else { throw MCPToolError("That would leave the clip with no length.") }
             if args["ripple"] as? Bool == true, newStart != c.start || newEnd != c.end {
                 guard ids.contains(c.id) else { throw MCPToolError("That clip's track is locked.") }
-                try await perform([.change(c.id, "Ripple Trim") { $0.rippleTrim(c, ids: Set(ids), start: newStart, end: newEnd) }], model, who, draft)
+                let edit = try checkedTimingChange(c.id, "Ripple Trim", in: p) { $0.rippleTrim(c, ids: Set(ids), start: newStart, end: newEnd) }
+                try await perform([edit], model, who, draft)
                 return json(clipsJSON(ids, now()))
             }
             if newStart != c.start { edits.append(.trimHead(ids, from: c.start, to: newStart)) }
@@ -403,9 +430,10 @@ enum MCPTools {
             let c = try clipArg(args, p)
             guard c.playsSource else { throw MCPToolError("Only video and sound clips have a speed.") }
             let speed = try numArg(args, "speed").clamped(to: 0.05...100)
-            let ids = p.unlocked(p.linked([c.id]))
+            let ids = try linkedGroup(c, p)
             let label = speed >= 1 ? String(format: "Speed ×%g", speed) : String(format: "Slow ×%g", speed)
-            try await perform([.change(c.id, label) { proj in proj.setSpeed(ids: ids, speed: speed) }], model, who, draft)
+            let edit = try checkedTimingChange(c.id, label, in: p) { $0.setSpeed(ids: ids, speed: speed) }
+            try await perform([edit], model, who, draft)
             return json(clipsJSON(Array(ids), now()))
 
         case "set_captions":
@@ -457,10 +485,11 @@ enum MCPTools {
         case "set_speed_ramp":
             let c = try clipArg(args, p)
             guard c.playsSource else { throw MCPToolError("Only video and sound clips have a speed.") }
-            let ids = p.unlocked(p.linked([c.id]))
+            let ids = try linkedGroup(c, p)
             func number(_ k: String) -> Double? { (args[k] as? Double) ?? (args[k] as? Int).map(Double.init) }
             if args["remove"] as? Bool == true {
-                try await perform([.change(c.id, "No ramp") { proj in proj.retime(ids: ids) { $0.ramp = nil } }], model, who, draft)
+                let edit = try checkedTimingChange(c.id, "No ramp", in: p) { $0.retime(ids: ids) { $0.ramp = nil } }
+                try await perform([edit], model, who, draft)
                 return json(clipsJSON(Array(ids), now()))
             }
             guard let speed = number("speed")?.clamped(to: 0.05...100) else { throw MCPToolError("speed is needed (or remove: true).") }
@@ -476,16 +505,17 @@ enum MCPTools {
             if let to, to < s1 - 1e-3 { points.2 = f(to); points.3 = f(to + ease) }
             if points.1 - points.0 < 0.001, points.3 - points.2 < 0.001 { throw MCPToolError("That ramp would sit outside the clip: from and to should be inside its part of the file (\(String(format: "%.2f", s0))–\(String(format: "%.2f", s1))s).") }
             let label = speed < around ? "Slow-mo ramp" : "Speed ramp"
-            try await perform([.change(c.id, label) { proj in
-                proj.setRamp(ids: ids, speed: speed, points: points, start: around, end: around)
-            }], model, who, draft)
+            let edit = try checkedTimingChange(c.id, label, in: p) {
+                $0.setRamp(ids: ids, speed: speed, points: points, start: around, end: around)
+            }
+            try await perform([edit], model, who, draft)
             return json(clipsJSON(Array(ids), now()))
 
         case "split_clip":
             let c = try clipArg(args, p)
             let at = p.snapFrame(try numArg(args, "at"))
             guard at > c.start + 0.5 / p.fps, at < c.end - 0.5 / p.fps else { throw MCPToolError("\(round3(at))s isn't inside the clip (\(round3(c.start))–\(round3(c.end))).") }
-            let ids = Array(p.unlocked(p.linked([c.id])))
+            let ids = Array(try linkedGroup(c, p))
             var pieces: [UUID: UUID] = [:]
             for id in ids { pieces[id] = UUID() }
             try await perform([.blade(ids, at: at, pieces: pieces, link: UUID())], model, who, draft)
@@ -497,16 +527,24 @@ enum MCPTools {
                 guard let id = UUID(uuidString: s), p.clip(id) != nil else { throw MCPToolError("No clip with id \(s).") }
                 return id
             }
-            let all = Array(p.unlocked(p.linked(Set(ids))))
+            let all = Array(p.unlockedGroups(Set(ids)))
             guard !all.isEmpty else { throw MCPToolError("Nothing to delete (locked tracks?).") }
-            try await perform([.remove(all, ripple: args["ripple"] as? Bool ?? false)], model, who, draft)
+            let ripple = args["ripple"] as? Bool ?? false
+            if p.hasLinkedRecordings {
+                let omitted = p.linked(Set(ids)).subtracting(all)
+                guard !p.clips.contains(where: { omitted.contains($0.id) && $0.linkID != nil && $0.sourceAudioTrackID != nil }) else { throw timingConflict }
+                var proposed = p
+                guard !ripple || proposed.remove(ids: Set(all), ripple: true) else { throw timingConflict }
+            }
+            try await perform([.remove(all, ripple: ripple)], model, who, draft)
             return text("Deleted \(all.count) clip\(all.count == 1 ? "" : "s").")
 
         case "remove_range":
             let a = p.snapFrame(try numArg(args, "start")), b = p.snapFrame(try numArg(args, "end"))
             guard a >= 0, b > a + 0.5 / p.fps else { throw MCPToolError("end has to be after start (and start 0 or more).") }
             let tracks = try rippleTracks(args, p)
-            try await perform([.change(nil, "Ripple Delete") { $0.rippleRemove(from: a, to: b, tracks: tracks) }], model, who, draft)
+            let edit = try checkedTimingChange(nil, "Ripple Delete", in: p) { $0.rippleRemove(from: a, to: b, tracks: tracks) }
+            try await perform([edit], model, who, draft)
             return text("Took \(round3(b - a))s out (\(round3(a))–\(round3(b))s) on \(tracks.count) track\(tracks.count == 1 ? "" : "s"); everything after it moved up.")
 
         case "insert_gap":
@@ -514,7 +552,8 @@ enum MCPTools {
             guard at >= 0, gap > 0.5 / p.fps else { throw MCPToolError("at has to be 0 or more, and duration at least a frame.") }
             let tracks = try rippleTracks(args, p)
             let cut = p.clips.filter { tracks.contains($0.trackID) && $0.start < at - 0.5 / p.fps && $0.end > at + 0.5 / p.fps }
-            try await perform([.change(nil, "Insert Gap") { $0.insertGap(at: at, duration: gap, tracks: tracks) }], model, who, draft)
+            let edit = try checkedTimingChange(nil, "Insert Gap", in: p) { $0.insertGap(at: at, duration: gap, tracks: tracks) }
+            try await perform([edit], model, who, draft)
             return json(["gap": ["start": round3(at), "end": round3(at + gap)], "tracks": tracks.count,
                          "cut": cut.map { ["id": $0.id.uuidString, "name": p.name(of: $0), "track": trackName($0.trackID, p)] }] as [String: Any])
 
@@ -675,7 +714,7 @@ enum MCPTools {
             MagicShow.start(model: model, fromMouse: false)
             try? await Task.sleep(nanoseconds: 100_000_000)
             while MagicShow.isRunning || MagicState.shared.busy { try? await Task.sleep(nanoseconds: 100_000_000) }
-            return json(projectJSON(model.project, title: model.title, playhead: model.playhead))
+            return json(projectJSON(model.project, media: model.media, title: model.title, playhead: model.playhead))
 
         case "save_project":
             try notInMagic()
@@ -829,17 +868,21 @@ enum MCPTools {
     /// Plays edits with the agent's cursor and waits until they're done; during a Magic edit, just
     /// makes them in the draft.
     private static func perform(_ edits: [MagicEdit], _ model: EditorModel, _ who: String, _ draft: MCPDraft?) async throws {
+        guard MagicEdit.hasRecordingSpace(edits, in: draft?.project ?? model.project) else {
+            throw MCPToolError("The linked clips would overlap another clip. Choose a free track or time.")
+        }
         if let draft { return draft.apply(edits) }
         reveal(edits, model)
         let color = Self.color(for: who)
         let start = AgentPresence.shared.take(who)
-        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+        let base = model.project
+        let applied = await withCheckedContinuation { cont in
             Task { @MainActor in
-                await MagicShow.perform(model: model, edits: edits, as: MagicShow.Performer(name: who, color: color, start: start) { _ in
-                    cont.resume()
-                })
+                let cursor = MagicShow.Performer(name: who, color: color, start: start) { _ in cont.resume(returning: true) }
+                if await !MagicShow.perform(model: model, base: base, edits: edits, as: cursor) { cont.resume(returning: false) }
             }
         }
+        if !applied { throw MCPToolError("The project changed while waiting for another edit. Check get_project and try again.") }
     }
 
     /// Scrolls the timeline so what's being edited is in view.
@@ -894,11 +937,51 @@ enum MCPTools {
         return a
     }
 
+    private static func sourceAudioID(_ value: Any) throws -> Int32 {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              let id = Int32(exactly: number.doubleValue) else {
+            throw MCPToolError("Each source audio track id must be an integer from list_media.")
+        }
+        return id
+    }
+
+    private static func sourceAudioEdit(_ args: [String: Any], video: Clip, project: Project, media: MediaStore) throws -> SourceAudioEdit {
+        guard video.kind == .video, let assetID = video.assetID, let runtime = media.runtimes[assetID] else {
+            throw MCPToolError("Choose a video available in the library.")
+        }
+        guard let values = args["source_audio_track_ids"] as? [NSNumber] else {
+            throw MCPToolError("Give source_audio_track_ids as a list of integer ids from list_media.")
+        }
+        let ids = try values.map(sourceAudioID)
+        do {
+            return try SourceAudioEdit(project: project, video: video, available: runtime.audioSources.map(\.id),
+                                       file: media.stamps[assetID], selecting: ids)
+        } catch {
+            throw MCPToolError(error.localizedDescription)
+        }
+    }
+
     private static func clipArg(_ args: [String: Any], _ p: Project) throws -> Clip {
         guard let s = args["clip_id"] as? String else { throw MCPToolError("clip_id is needed (see get_project).") }
         guard let id = UUID(uuidString: s), let c = p.clip(id) else { throw MCPToolError("No clip with id \(s). get_project has them.") }
         guard !p.isLocked(c.trackID) else { throw MCPToolError("That clip is on a locked track.") }
         return c
+    }
+
+    private static func linkedGroup(_ c: Clip, _ p: Project) throws -> Set<UUID> {
+        let ids = p.unlockedGroups([c.id])
+        guard !ids.isEmpty else { throw MCPToolError("Unlock every linked track first.") }
+        return ids
+    }
+
+    private static var timingConflict: MCPToolError {
+        MCPToolError("That edit would separate or overwrite linked recordings. Include and unlock every linked track and leave enough space.")
+    }
+
+    private static func checkedTimingChange(_ id: UUID?, _ label: String, in project: Project,
+                                            _ change: @escaping (inout Project) -> Bool) throws -> MagicEdit {
+        guard let edit = MagicEdit.replayableTimingChange(id, label, in: project, change) else { throw timingConflict }
+        return edit
     }
 
     private static func trackArg(_ name: String, _ p: Project, kind: TrackKind) throws -> UUID {
@@ -963,6 +1046,18 @@ enum MCPTools {
     /// A library item with whether people talk in it (once it's been heard), for list_media.
     @MainActor private static func assetJSON(_ a: MediaAsset, media: MediaStore, common: Set<String> = []) -> [String: Any] {
         var d = assetJSON(a)
+        if a.kind == .video, let sources = media.runtimes[a.id]?.audioSources {
+            d["source_audio_tracks"] = sources.map { source -> [String: Any] in
+                var track: [String: Any] = ["id": source.id, "default": source.id == sources.first?.id,
+                                            "channels": source.channels, "sample_rate": source.rate,
+                                            "start": round3(source.start), "duration": round3(source.range.end.seconds - source.start)]
+                track["name"] = source.name
+                track["language"] = source.language
+                return track
+            }
+        } else if a.kind == .video, a.hasAudio {
+            d[media.opening.contains(a.id) ? "source_audio_loading" : "source_audio_missing"] = true
+        }
         if let s = media.sceneTags(a.id) {
             let shows = s.top(20).filter { !common.contains($0) }.prefix(8)
             if !shows.isEmpty { d["shows"] = Array(shows) }
@@ -979,7 +1074,7 @@ enum MCPTools {
         ids.compactMap { p.clip($0) }.map { clipJSON($0, p) }
     }
 
-    private static func clipJSON(_ c: Clip, _ p: Project) -> [String: Any] {
+    private static func clipJSON(_ c: Clip, _ p: Project, media: MediaStore? = nil) -> [String: Any] {
         var d: [String: Any] = ["id": c.id.uuidString, "name": p.name(of: c), "kind": c.kind.rawValue, "track": trackName(c.trackID, p),
                                 "start": round3(c.start), "end": round3(c.end), "duration": round3(c.duration)]
         if c.kind.usesSource { d["source_start"] = round3(c.sourceStart); d["asset_id"] = c.assetID?.uuidString ?? "" }
@@ -992,7 +1087,19 @@ enum MCPTools {
         }
         if c.isReversed { d["reversed"] = true }
         if c.isFreeze { d["freeze_frame"] = true }
-        if let link = c.linkID, let other = p.clips.first(where: { $0.linkID == link && $0.id != c.id }) { d["linked_to"] = other.id.uuidString }
+        if let link = c.linkID {
+            let others = p.clips.filter { $0.linkID == link && $0.id != c.id }
+            d["linked_to"] = others.first?.id.uuidString
+            if others.count > 1 { d["linked_clip_ids"] = others.map(\.id.uuidString) }
+        }
+        if c.kind == .audio, let id = c.assetID, p.asset(id)?.kind == .video {
+            let runtime = media?.runtimes[id]
+            d["source_audio_track_id"] = c.sourceAudioTrackID ?? runtime?.audioSources.first?.id
+            if c.sourceAudioTrackID == nil { d["uses_default_audio"] = true }
+            if let media, media.audioSource(for: c) == nil {
+                d[media.opening.contains(id) ? "source_audio_loading" : "source_audio_missing"] = true
+            }
+        }
         if c.kind == .audio || c.gainDB != 0 { d["gain_db"] = round3(c.gainDB) }
         if c.fadeIn > 0 { d["fade_in"] = round3(c.fadeIn) }
         if c.fadeOut > 0 { d["fade_out"] = round3(c.fadeOut) }
@@ -1083,7 +1190,7 @@ enum MCPTools {
         }
     }
 
-    private static func projectJSON(_ p: Project, title: String, playhead: Double) -> [String: Any] {
+    private static func projectJSON(_ p: Project, media: MediaStore, title: String, playhead: Double) -> [String: Any] {
         func labelled(_ d: [String: Any], _ t: Track) -> [String: Any] {
             guard let label = t.name, !label.isEmpty else { return d }
             return d.merging(["label": label]) { $1 }
@@ -1095,7 +1202,7 @@ enum MCPTools {
         }
         let clips = p.clips.sorted {
             (trackName($0.trackID, p), $0.start) < (trackName($1.trackID, p), $1.start)
-        }.map { clipJSON($0, p) }
+        }.map { clipJSON($0, p, media: media) }
         return [
             "name": title,
             "sequence": ["width": p.width, "height": p.height, "fps": p.fps, "hdr": p.isHDR, "duration": round3(p.duration)],
@@ -1268,7 +1375,7 @@ extension MCPTools {
                  required: ["clip_id"]),
             tool("reverse_clip", "Reverse", "Plays a clip (and its linked sound) backwards; again plays it forwards.", ["clip_id": str("A clip's id.")], required: ["clip_id"]),
             tool("detach_audio", "Detach audio", "Unlinks a video from its sound, so each can be moved, trimmed or deleted on its own.", ["clip_id": str("The video's or its sound's id.")], required: ["clip_id"]),
-            tool("duplicate_clip", "Duplicate clip", "Copies a clip (and anything linked to it) to another time. What's underneath on that track is overwritten; the result lists any clips that were.",
+            tool("duplicate_clip", "Duplicate clip", "Copies a clip and its linked clips to another time. Selected source recordings need free space. Other copies list any clips they overwrite.",
                  ["clip_id": str("A clip's id."), "start": num("Where the copy starts (default: straight after the clip).")], required: ["clip_id"]),
             tool("set_track", "Set track", "A track's label, switches and level.",
                  ["track": str("V1, V2… or A1, A2…"), "label": str("The track's label, shown in its header next to V1/A1 (empty clears it)."),
@@ -1478,12 +1585,15 @@ extension MCPTools {
         case "set_effects":
             let c = try clipArg(args, p)
             func removes(_ v: Any?) -> Bool { v as? Bool == false || (v as? [String: Any])?["remove"] as? Bool == true }
-            // Voice Isolation goes on the sound: this clip if it's sound, else the sound linked to it.
+            func editableSounds(_ action: String) throws -> [Clip] {
+                let sounds = c.kind == .audio ? [c] : p.clips.filter { $0.kind == .audio && $0.linkID != nil && $0.linkID == c.linkID }
+                guard !sounds.isEmpty else { throw MCPToolError("\(p.name(of: c)) has no sound to \(action).") }
+                guard !sounds.contains(where: { p.isLocked($0.trackID) }) else { throw MCPToolError("Unlock the linked sound first.") }
+                return sounds
+            }
             var enhanceEdits: [MagicEdit] = []
             if args["voice_isolation"] != nil {
-                let sounds = c.kind == .audio ? [c] : p.clips.filter { $0.kind == .audio && $0.linkID != nil && $0.linkID == c.linkID }
-                guard !sounds.isEmpty else { throw MCPToolError("\(p.name(of: c)) has no sound to enhance.") }
-                for snd in sounds {
+                for snd in try editableSounds("enhance") {
                     var e: VoiceIsolation? = snd.voiceIsolation
                     if removes(args["voice_isolation"]) { e = nil } else if let o = args["voice_isolation"] as? [String: Any] {
                         var v = e ?? VoiceIsolation()
@@ -1496,8 +1606,7 @@ extension MCPTools {
                 }
             }
             if args["equalizer"] != nil {
-                let sounds = c.kind == .audio ? [c] : p.clips.filter { $0.kind == .audio && $0.linkID != nil && $0.linkID == c.linkID }
-                guard !sounds.isEmpty else { throw MCPToolError("\(p.name(of: c)) has no sound to equalize.") }
+                let sounds = try editableSounds("equalize")
                 let o = args["equalizer"] as? [String: Any] ?? [:]
                 let preset = try (o["preset"] as? String).map { key in
                     guard key == "flat" || Equalizer.Preset.allCases.contains(where: { $0.key == key }) else {
@@ -1799,30 +1908,15 @@ extension MCPTools {
             let t = p.snapFrame(double(args["at"]) ?? (c.start + c.duration / 2))
             guard t > c.start, t < c.end else { throw MCPToolError("at has to be inside the clip (\(round3(c.start))…\(round3(c.end))).") }
             let hold = max(1 / p.fps, double(args["seconds"]) ?? 2)
-            var source = c.sourceTime(at: t)
-            if c.playsBackwards, let length = p.asset(c.assetID)?.duration { source = max(0, length - source - 0.001) }
             let made = UUID()
-            try await perform([.change(c.id, "Freeze") { q in
-                let group = q.linked([c.id])
-                _ = q.split(ids: group, at: t)
-                let tracks = Set(q.clips.filter { group.contains($0.id) }.map(\.trackID))
-                var shifting = Set(q.clips.filter { tracks.contains($0.trackID) && $0.start >= t - 1e-6 }.map(\.id))
-                shifting = q.unlocked(q.linked(shifting))
-                for i in q.clips.indices where shifting.contains(q.clips[i].id) { q.clips[i].start += hold }
-                var f = Clip(trackID: c.trackID, kind: .video, assetID: c.assetID, start: t, duration: hold, sourceStart: source)
-                f.id = made
-                f.freeze = true
-                f.grade = c.grade
-                f.transform = c.transform
-                q.clips.append(f)
-                q.resolveOverlaps(keeping: shifting.union([f.id]))
-            }], model, who, draft)
+            let edit = try checkedTimingChange(c.id, "Freeze", in: p) { $0.freezeFrame(c, at: t, duration: hold, id: made) }
+            try await perform([edit], model, who, draft)
             return json(clipsJSON([made], now()))
 
         case "reverse_clip":
             let c = try clipArg(args, p)
             guard c.playsSource, c.reversedFrom == nil else { throw MCPToolError("Only video and sound from a file can be reversed.") }
-            let group = p.unlocked(p.linked([c.id]))
+            let group = try linkedGroup(c, p)
             let backwards = !c.playsBackwards
             for m in p.clips where group.contains(m.id) && m.kind == .audio && backwards {
                 if let id = m.assetID { model.media.prepareReversedAudio(id, trackID: m.sourceAudioTrackID) }
@@ -1841,13 +1935,14 @@ extension MCPTools {
         case "detach_audio":
             let c = try clipArg(args, p)
             guard c.linkID != nil else { throw MCPToolError("That clip isn't linked to anything.") }
-            let group = p.linked([c.id])
+            let group = try linkedGroup(c, p)
             try await perform([.change(c.id, "Detach") { q in q.unlink(ids: group) }], model, who, draft)
             return json(clipsJSON(Array(group), now()))
 
         case "duplicate_clip":
             let c = try clipArg(args, p)
-            let group = p.clips.filter { p.linked([c.id]).contains($0.id) }
+            let linked = try linkedGroup(c, p)
+            let group = p.clips.filter { linked.contains($0.id) }
             let t0 = group.map(\.start).min() ?? c.start
             let at = p.snapFrame(max(0, double(args["start"]) ?? (group.map(\.end).max() ?? c.end)))
             var links: [UUID: UUID] = [:]

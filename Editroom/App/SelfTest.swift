@@ -4139,7 +4139,7 @@ enum SelfTest {
         testMediaDelete()
         // Local Magic on an edit: repeats out, long shots trimmed, cuts on the beat, ends on a bar, no gaps,
         // the song trimmed to fit, and a doubled title out.
-        func testShowing() {
+        func testShowing() async {
             func video(_ name: String) -> MediaAsset {
                 MediaAsset(path: "/tmp/\(name).mov", name: name, kind: .video, duration: 10, width: 1920, height: 1080, fps: 30, hasAudio: false)
             }
@@ -4368,7 +4368,7 @@ enum SelfTest {
                 var ta = Clip(trackID: sa1, kind: .audio, assetID: talk.id, start: 0, duration: 10); ta.linkID = link
                 var broll = Clip(trackID: sv1, kind: .video, assetID: a.id, start: 10, duration: 3); broll.linkID = UUID()
                 sp.clips = [tv, ta, broll]
-                let cutPlan = LocalSpeech.plan(project: sp, only: nil) { $0.assetID == talk.id ? said : Transcript(words: [], language: "") }
+                let cutPlan = await LocalSpeech.plan(project: sp, only: nil) { $0.id == ta.id ? said : Transcript(words: [], language: "") }
                 var sq = cutPlan.plan?.base ?? sp
                 for task in cutPlan.plan?.tasks ?? [] { task.edit.apply(&sq, 1) }
                 let vids = sq.clips.filter { $0.trackID == sv1 }.sorted { $0.start < $1.start }
@@ -4455,7 +4455,7 @@ enum SelfTest {
             log("LOCAL IMPROVE \(good ? "OK" : "FAIL") \(detail)")
             ok = ok && good
         }
-        testShowing()
+        await testShowing()
         // Shortcuts: key presses find their action; changing one takes it from whatever had it; resetting
         // brings the defaults back. The person's own shortcuts are put back afterwards.
         func testShortcuts() {

@@ -440,7 +440,7 @@ enum MCPHandler {
             defer {
                 if let activity { MagicState.shared.finish(activity: activity) }
                 let edits: Set<String> = ["add_clip", "add_title", "move_clip", "trim_clip", "split_clip", "delete_clips", "remove_range", "insert_gap", "set_speed", "set_speed_ramp", "set_captions",
-                                          "set_grade", "set_audio", "set_transition", "set_sequence", "add_track", "history", "download_media",
+                                          "set_grade", "set_audio", "set_source_audio_tracks", "set_transition", "set_sequence", "add_track", "history", "download_media",
                                           "set_marker", "delete_markers", "set_in_out", "set_transform", "set_title_style", "freeze_frame",
                                           "reverse_clip", "detach_audio", "duplicate_clip", "set_track", "add_solid", "set_solid_color"]
                 if let draft, edits.contains(name) { MagicThinking.current?.plan(draft.project) }
@@ -512,7 +512,7 @@ enum MCPHandler {
         case "reverse_clip": return on("reversing", clip())
         case "freeze_frame": return on("freezing a frame of", clip())
         case "set_grade": return on("grading", clip())
-        case "set_audio": return on("mixing", clip())
+        case "set_audio", "set_source_audio_tracks": return on("mixing", clip())
         case "detach_audio": return on("detaching the sound of", clip())
         case "set_transition": return "adding a transition"
         case "set_transform": return on("framing", clip())

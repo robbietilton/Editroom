@@ -1069,13 +1069,16 @@ extension Project {
         return left
     }
 
-    mutating func remove(ids: Set<UUID>, ripple: Bool) {
-        let removed = clips.filter { ids.contains($0.id) }.sorted { $0.start > $1.start }
-        clips.removeAll { ids.contains($0.id) }
-        guard ripple else { return }
-        for r in removed {
-            for i in clips.indices where clips[i].trackID == r.trackID && clips[i].start >= r.end - 1e-6 {
-                clips[i].start = max(0, clips[i].start - r.duration)
+    @discardableResult
+    mutating func remove(ids: Set<UUID>, ripple: Bool) -> Bool {
+        guard ripple else { clips.removeAll { ids.contains($0.id) }; return true }
+        return editRecordingTimes { p in
+            let removed = p.clips.filter { ids.contains($0.id) }.sorted { $0.start > $1.start }
+            p.clips.removeAll { ids.contains($0.id) }
+            for r in removed {
+                for i in p.clips.indices where p.clips[i].trackID == r.trackID && p.clips[i].start >= r.end - 1e-6 {
+                    p.clips[i].start = max(0, p.clips[i].start - r.duration)
+                }
             }
         }
     }
@@ -1083,7 +1086,12 @@ extension Project {
     /// Takes the time from `a` to `b` out of these tracks and closes it up: clips crossing either end are cut
     /// there, what's between goes, and everything after slides left by the same amount, so the tracks stay in
     /// sync with each other. Locked tracks are left alone.
-    mutating func rippleRemove(from a: Double, to b: Double, tracks: Set<UUID>) {
+    @discardableResult
+    mutating func rippleRemove(from a: Double, to b: Double, tracks: Set<UUID>) -> Bool {
+        editRecordingTimes { $0.cutRange(from: a, to: b, tracks: tracks) }
+    }
+
+    private mutating func cutRange(from a: Double, to b: Double, tracks: Set<UUID>) {
         let tracks = tracks.filter { !isLocked($0) }
         let gap = b - a
         guard gap > 1e-9, !tracks.isEmpty else { return }
@@ -1100,7 +1108,12 @@ extension Project {
     /// Ripple Delete: deletes clips and closes the gap on their tracks, and on every other track that's empty there, so
     /// later titles and sounds stay with their shots. A track with something else playing there (music) stays as it is.
     /// Taking out something over a picture that stays (a title, a sound effect) closes up its own track only.
-    mutating func rippleDelete(ids: Set<UUID>) {
+    @discardableResult
+    mutating func rippleDelete(ids: Set<UUID>) -> Bool {
+        editRecordingTimes { $0.closeDeletedGaps(ids: ids) }
+    }
+
+    private mutating func closeDeletedGaps(ids: Set<UUID>) {
         let eps = 0.5 / fps
         // Lowest first, sounds last: what's deleted along with a shot under it closes up by that shot's length.
         let depth = Dictionary((videoTracks + audioTracks).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -1139,20 +1152,30 @@ extension Project {
 
     /// Opens `gap` seconds of empty time at `t` on these tracks, the reverse of `rippleRemove`: clips crossing `t`
     /// are cut there, and everything after moves later together. Locked tracks are left alone.
-    mutating func insertGap(at t: Double, duration gap: Double, tracks: Set<UUID>) {
+    @discardableResult
+    mutating func insertGap(at t: Double, duration gap: Double, tracks: Set<UUID>) -> Bool {
         let tracks = tracks.filter { !isLocked($0) }
-        guard gap > 1e-9 else { return }
-        split(ids: Set(clips.filter { tracks.contains($0.trackID) && $0.start < t && $0.end > t }.map(\.id)), at: t)
-        let eps = 0.5 / fps
-        for i in clips.indices where tracks.contains(clips[i].trackID) && clips[i].start >= t - eps { clips[i].start += gap }
+        guard gap > 1e-9 else { return false }
+        return editRecordingTimes { p in
+            p.split(ids: Set(p.clips.filter { tracks.contains($0.trackID) && $0.start < t && $0.end > t }.map(\.id)), at: t)
+            let eps = 0.5 / p.fps
+            for i in p.clips.indices where tracks.contains(p.clips[i].trackID) && p.clips[i].start >= t - eps { p.clips[i].start += gap }
+        }
     }
 
     /// Moves one end of a clip (and the clips in `ids`, linked to it) and everything after it on every unlocked
     /// track by as much. Longer: later clips make room, and ones already playing there (music) stay whole.
     /// Shorter: that time comes out of every track, as with Ripple Trim.
-    mutating func rippleTrim(_ clip: Clip, ids: Set<UUID>, start: Double, end: Double) {
+    @discardableResult
+    mutating func rippleTrim(_ clip: Clip, ids: Set<UUID>, start: Double, end: Double) -> Bool {
+        if end <= clip.start || start >= clip.end,
+           clips.contains(where: { ids.contains($0.id) && $0.linkID != nil && $0.sourceAudioTrackID != nil }) { return false }
+        return editRecordingTimes { $0.trimRange(clip, ids: ids, start: start, end: end) }
+    }
+
+    private mutating func trimRange(_ clip: Clip, ids: Set<UUID>, start: Double, end: Double) {
         let every = Set((videoTracks + audioTracks).map(\.id))
-        if end < clip.end { rippleRemove(from: end, to: clip.end, tracks: every) }
+        if end < clip.end { cutRange(from: end, to: clip.end, tracks: every) }
         if end > clip.end {
             makeRoom(after: clip.end, by: end - clip.end, ids: ids, moving: false)
             for i in clips.indices where ids.contains(clips[i].id) { clips[i].trimTail(to: clips[i].end + end - clip.end) }
@@ -1160,7 +1183,7 @@ extension Project {
         if start > clip.start {
             // Trimmed rather than cut, so it's still the same clip.
             for i in clips.indices where ids.contains(clips[i].id) && abs(clips[i].start - clip.start) < 0.5 / fps { clips[i].trimHead(to: start) }
-            rippleRemove(from: clip.start, to: start, tracks: every)
+            cutRange(from: clip.start, to: start, tracks: every)
         }
         if start < clip.start {
             let by = clip.start - start
@@ -1189,17 +1212,19 @@ extension Project {
     /// Changes playback speed of the given clips, keeping each one's source span.
     /// Changed clips on a track stay butted together (later ones slide by however much earlier ones
     /// grew or shrank), and anything that would be overlapped is pushed later instead.
-    mutating func setSpeed(ids: Set<UUID>, speed: Double, sticky: Bool = false) {
+    @discardableResult
+    mutating func setSpeed(ids: Set<UUID>, speed: Double, sticky: Bool = false) -> Bool {
         let speed = min(max(speed, 0.05), 100)
-        retime(ids: ids, sticky: sticky) { $0.speed = speed }
+        return retime(ids: ids, sticky: sticky) { $0.speed = speed }
     }
 
     /// Sets the speed ramp drawn in the inspector on these clips (each over its own footage), with the
     /// middle speed: `points` are where the ramps start and end (fractions of each clip's footage, see
     /// `SpeedRamp.drawn`), `start` and `end` the speeds outside them. Each keeps its footage; its length follows.
-    mutating func setRamp(ids: Set<UUID>, speed: Double, points: (Double, Double, Double, Double), start: Double, end: Double, sticky: Bool = false) {
+    @discardableResult
+    mutating func setRamp(ids: Set<UUID>, speed: Double, points: (Double, Double, Double, Double), start: Double, end: Double, sticky: Bool = false) -> Bool {
         let clamp = { (v: Double) in min(max(v, 0.05), 100) }
-        retime(ids: ids, sticky: sticky) { c in
+        return retime(ids: ids, sticky: sticky) { c in
             let s0 = c.sourceStart, s1 = c.sourceStart + c.sourceLength
             c.speed = clamp(speed)
             c.ramp = SpeedRamp.drawn(s0: s0, s1: s1, points: points, start: clamp(start), end: clamp(end), mid: c.speed)
@@ -1209,11 +1234,16 @@ extension Project {
     /// Changes how the given clips play, each keeping its footage so its length follows.
     /// Changed clips on a track stay butted together (later ones slide by however much earlier ones
     /// grew or shrank), and anything that would be overlapped is pushed later instead.
-    mutating func retime(ids: Set<UUID>, sticky: Bool = false, _ change: (inout Clip) -> Void) {
+    @discardableResult
+    mutating func retime(ids: Set<UUID>, sticky: Bool = false, _ change: (inout Clip) -> Void) -> Bool {
+        editRecordingTimes { $0.retimeTracks(ids: ids, sticky: sticky, change) }
+    }
+
+    private mutating func retimeTracks(ids: Set<UUID>, sticky: Bool, _ change: (inout Clip) -> Void) {
         if sticky {
             // Work out the changed clips as usual, then let whatever touched them follow.
             var plain = self
-            plain.retime(ids: ids, change)
+            plain.retimeTracks(ids: ids, sticky: false, change)
             var edited: [UUID: Clip] = [:]
             for c in plain.clips where ids.contains(c.id) { edited[c.id] = c }
             let carried = carried(by: edited)
@@ -1292,6 +1322,10 @@ extension Project {
     /// True when applying `changed` leaves nothing before zero and no two clips on a track overlapping.
     func fits(_ changed: [UUID: Clip]) -> Bool {
         if changed.values.contains(where: { $0.start < -1e-9 }) { return false }
+        if changed.values.contains(where: { isLocked($0.trackID) }) {
+            let links = recordingLinks(Array(changed.values))
+            if changed.values.contains(where: { $0.linkID.map(links.contains) == true && isLocked($0.trackID) }) { return false }
+        }
         let all = clips.map { changed[$0.id] ?? $0 }
         for (track, group) in Dictionary(grouping: all, by: \.trackID) {
             _ = track
@@ -1385,7 +1419,8 @@ extension Project {
             guard want > max(head, tailRoom(a)) + 1e-6 else { continue }
             let need = snapFrame(want - head)
             guard need > 1e-9, b.duration - need >= frame else { continue }
-            let group = linked([b.id])
+            let group = unlockedGroups([b.id])
+            guard group.contains(b.id) else { continue }
             let oldEnd = b.end
             for i in clips.indices where group.contains(clips[i].id) && clips[i].playsSource && !clips[i].isRamped {
                 clips[i].sourceStart += need * clips[i].speed
@@ -1477,8 +1512,9 @@ extension Project {
     @discardableResult
     mutating func pullLeft(on track: UUID, from time: Double, by amount: Double) -> Double {
         guard !isLocked(track), amount > 1e-9 else { return 0 }
-        let movers = unlocked(linked(Set(clips.filter { $0.trackID == track && $0.start >= time - 1e-6 }.map(\.id))))
-        guard !movers.isEmpty else { return 0 }
+        let later = Set(clips.filter { $0.trackID == track && $0.start >= time - 1e-6 }.map(\.id))
+        let movers = unlockedGroups(later)
+        guard !movers.isEmpty, later.isSubset(of: movers) else { return 0 }
         func moved(_ d: Double) -> [UUID: Clip] {
             var out: [UUID: Clip] = [:]
             for c in clips where movers.contains(c.id) { var m = c; m.start -= d; out[c.id] = m }

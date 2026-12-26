@@ -661,7 +661,8 @@ final class TimelineCanvas: NSView {
             if !model.selection.contains(h.clip.id) { model.selection = group }
             // Every selected clip's same edge moves together (any track, lined up or not), as in Premiere;
             // with nothing else selected, that's this clip and what's linked to it.
-            let trimmed = model.project.unlocked(model.project.linked(model.selection.union(group)))
+            let trimmed = model.project.unlockedGroups(model.selection.union(group))
+            guard trimmed.contains(h.clip.id) else { return }
             let originals = model.project.clips.filter { trimmed.contains($0.id) }
             drag = .trim(grabbed: h.clip, left: h.zone == .left, time: time(atX: p.x), originals: originals)
         case .fadeIn, .fadeOut:
@@ -695,7 +696,8 @@ final class TimelineCanvas: NSView {
             scrub(to: p)
         case .pendingMove(let grabbed, let start, let t0):
             guard abs(p.x - start.x) > 3 || abs(p.y - start.y) > 3 else { return }
-            let ids = model.project.unlocked(model.project.linked(model.selection))
+            let ids = model.project.unlockedGroups(model.selection)
+            guard ids.contains(grabbed.id) else { return }
             let originals = model.project.clips.filter { ids.contains($0.id) }
             moveTrackDelta = 0
             drag = .move(grabbed: grabbed, time: t0, originals: originals)
@@ -814,6 +816,7 @@ final class TimelineCanvas: NSView {
             overrides = [:]
             if !moved.isEmpty {
                 model.mutate { proj in
+                    guard proj.canPlace(Array(moved.values), replacing: Set(moved.keys)) else { return }
                     for (id, c) in moved {
                         if let i = proj.index(of: id) { proj.clips[i] = c }
                     }
@@ -937,13 +940,14 @@ final class TimelineCanvas: NSView {
         for c in originals where c.kind.trackKind == kind {
             if let link = c.linkID, let i = project.trackIndex(c.trackID, kind: kind) { draggedTrack[link] = i }
         }
+        let soundsByLink = Dictionary(grouping: originals.filter { $0.kind == .audio }, by: \.linkID)
         var out: [UUID: Clip] = [:]
         for var c in originals {
             c.start = max(0, c.start + dt)
             if c.kind.trackKind == kind, let i = project.trackIndex(c.trackID, kind: kind) {
                 let ni = i + moveTrackDelta
                 c.trackID = ni >= tracks.count ? (kind == .video ? TrackToken.newVideo : TrackToken.newAudio) : tracks[max(0, ni)].id
-            } else if c.kind.trackKind == otherKind, let link = c.linkID, movedLinks.contains(link),
+            } else if c.kind.trackKind == otherKind, let link = c.linkID, movedLinks.contains(link), soundsByLink[link]?.count == 1,
                       let i = project.trackIndex(c.trackID, kind: otherKind), draggedTrack[link] == i {
                 let ni = max(0, i + moveTrackDelta)
                 if ni >= otherTracks.count {
@@ -954,7 +958,13 @@ final class TimelineCanvas: NSView {
             }
             out[c.id] = c
         }
-        overrides = out
+        if !project.canPlace(Array(out.values), replacing: duplicating ? [] : ids) {
+            overrides = [:]
+            bubble = ("Track occupied", CGPoint(x: p.x, y: p.y - 22))
+        } else {
+            overrides = out
+            bubble = nil
+        }
         needsDisplay = true
     }
 
@@ -1228,7 +1238,7 @@ final class TimelineCanvas: NSView {
             menu.addItem(ActionItem("Detach Audio", enabled: model.selectionIsLinked) { model.detachAudio() })
             menu.addItem(ActionItem("Reveal in Media", enabled: h.clip.assetID.flatMap { model.project.asset($0) } != nil) { model.revealInMedia(h.clip.id) })
             if h.clip.kind.usesSource {
-                menu.addItem(ActionItem("Freeze Frame at Playhead", enabled: h.clip.kind == .video && !h.clip.isFreeze && t >= h.clip.start && t < h.clip.end) { model.freezeFrame() })
+                menu.addItem(ActionItem("Freeze Frame at Playhead", enabled: h.clip.kind == .video && !h.clip.isFreeze && t >= h.clip.start && t < h.clip.end && model.canFreezeFrame) { model.freezeFrame() })
             }
             if h.clip.kind.usesSource || model.canReverse {
                 menu.addItem(ActionItem(model.reverseTitle, enabled: model.canReverse) { model.reverseSelection() })
@@ -1395,7 +1405,7 @@ final class TimelineCanvas: NSView {
             var t = start
             ghosts = []
             for payload in payloads {
-                ghosts += model.makeClips(payload, at: t, videoTrack: vTrack, audioTrack: aTrack)
+                ghosts += model.makeClips(payload, at: t, videoTrack: vTrack, audioTrack: aTrack, dropping: true)
                 t = project.snapFrame(t + model.payloadDuration(payload))
             }
         } else {
@@ -1437,7 +1447,7 @@ final class TimelineCanvas: NSView {
                 var clips: [Clip] = []
                 for a in assets {
                     let payload = DragPayload.asset(a.id)
-                    clips += model.makeClips(payload, at: t, videoTrack: info.video, audioTrack: info.audio)
+                    clips += model.makeClips(payload, at: t, videoTrack: info.video, audioTrack: info.audio, dropping: true)
                     t += model.payloadDuration(payload)
                 }
                 model.insert(clips)
@@ -1447,7 +1457,7 @@ final class TimelineCanvas: NSView {
             return true
         }
         guard !pending.isEmpty else { return false }
-        model.insert(pending)
+        guard model.insert(pending) else { return false }
         model.dragPayload = nil
         // Only the new timeline clips are picked, so Delete takes them off the timeline, not out of Media.
         model.clearMediaPicks()
@@ -2043,6 +2053,14 @@ final class TimelineCanvas: NSView {
                 default: return asset?.name ?? "Missing"
                 }
             }()
+            if c.kind == .audio, let id = c.assetID, let sources = model.media.runtimes[id]?.audioSources,
+               sources.count > 1 || c.sourceAudioTrackID != nil {
+                if let i = model.media.audioSourceIndex(for: c) {
+                    label = "Source \(i + 1) · " + label
+                } else {
+                    label = "Missing source · " + label
+                }
+            }
             if c.isFreeze { label += "   Freeze" } else if abs(c.speed - 1) > 0.001 { label += "   \(Int((c.speed * 100).rounded()))%" }
             if c.isReversed { label += "   Reversed" }
             if c.kind == .audio, abs(c.gainDB) > 0.05 { label += "   " + formatDB(c.gainDB) }
