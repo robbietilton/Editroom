@@ -275,6 +275,11 @@ enum LocalBrain {
     /// talks about that kind of thing; a "can't do" only if it's about something they said that the
     /// settings don't cover.
     static func checked(_ r: LocalRecipe, against request: String) -> LocalRecipe {
+        // The keyword guard below only knows English. A Chinese request contains none of those
+        // words, so it would wipe a correctly parsed recipe down to empty and the person would
+        // get "Local can't do that". The model is told to set only the fields they asked for,
+        // so for a Chinese (Han) request we trust its answer as-is.
+        if request.range(of: #"\p{Han}"#, options: .regularExpression) != nil { return r }
         let text = request.lowercased()
         func says(_ words: [String]) -> Bool { words.contains { text.contains($0) } }
         let lengthWords = ["second", "sec", "minute", "min", "long", "short", "length", "s "]
