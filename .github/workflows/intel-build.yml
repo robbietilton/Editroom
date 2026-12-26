@@ -1,0 +1,37 @@
+name: Intel (x86_64) build
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app && xcodebuild -version
+      - name: Rebuild vendored ffmpeg for x86_64
+        run: |
+          ARCH=x86_64 ./scripts/build-ffmpeg.sh "$(cat Vendor/ffmpeg/VERSION)"
+          file Vendor/ffmpeg/ffmpeg
+      - name: Build Editroom (x86_64, unsigned)
+        run: |
+          xcodebuild -project Editroom.xcodeproj -scheme Editroom -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Verify architectures
+        run: |
+          APP=build/DerivedData/Build/Products/Release/Editroom.app
+          lipo -archs "$APP/Contents/MacOS/Editroom"
+          lipo -archs "$APP/Contents/MacOS/ffmpeg"
+          lipo -archs "$APP/Contents/Frameworks/Sparkle.framework/Sparkle" || true
+          "$APP/Contents/MacOS/ffmpeg" -version | head -1
+      - name: Ad-hoc sign and package test DMG
+        run: |
+          APP=build/DerivedData/Build/Products/Release/Editroom.app
+          codesign --force --sign - --options runtime "$APP/Contents/MacOS/ffmpeg"
+          codesign --force --sign - --options runtime "$APP"
+          mkdir -p dist staging && cp -R "$APP" staging/
+          ln -s /Applications staging/Applications
+          hdiutil create -volname Editroom -srcfolder staging -ov -format UDZO dist/Editroom-intel-unsigned.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Editroom-intel-unsigned
+          path: dist/Editroom-intel-unsigned.dmg
