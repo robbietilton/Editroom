@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the small ffmpeg Editroom ships in Vendor/ffmpeg/ffmpeg (about 4.6 MB, Apple silicon,
+# Builds the small ffmpeg Editroom ships in Vendor/ffmpeg/ffmpeg (about 4.6 MB; ARCH=x86_64 for Intel,
 # LGPL). Editroom only uses it to rewrap or convert files macOS can't open itself (MXF, MKV, WebM…),
 # so it has container readers, a .mov writer, decoders for codecs macOS lacks, and Apple's hardware
 # encoder; nothing else. Run it to update ffmpeg (for security fixes): ./scripts/build-ffmpeg.sh 9.1
@@ -16,7 +16,7 @@ mkdir build && cd build
 # (with the builder's user name) would otherwise end up in every copy shipped.
 "../ffmpeg-$VERSION/configure" \
   --prefix=/usr/local \
-  --arch=arm64 --cc=clang \
+  --arch="${ARCH:-arm64}" --cc=clang \
   --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-network \
   --disable-ffplay --disable-ffprobe --enable-ffmpeg --enable-small --disable-shared --enable-static \
   --enable-videotoolbox --enable-zlib \
