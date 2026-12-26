@@ -4612,6 +4612,7 @@ enum SelfTest {
             ok = ok && good
         }
         testCaptions()
+        ok = await sourceAudioChecks(video, in: outDir) && ok
         ok = equalizerChecks(project: project, media: media) && ok
         func testScopes() async {
             // The scopes put known colours where they belong, in SDR and HDR, and drop everything when hidden.
