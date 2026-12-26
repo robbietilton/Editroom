@@ -644,6 +644,8 @@ private struct MagicSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                CustomEndpointSection()
+
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: "Editing from other apps")
                     ToggleRow(title: "Let AI apps edit in Editroom",
@@ -681,6 +683,100 @@ private struct MagicSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             connect.refresh()
         }
+    }
+}
+
+/// Settings › Magic › Custom endpoint: an OpenAI-shaped server that reads Local's prompts instead of
+/// Apple's on-device model. Test & Save keeps an address that doesn't answer from being saved.
+private struct CustomEndpointSection: View {
+    @State private var base = ""
+    @State private var key = ""
+    @State private var model = ""
+    @State private var status = ""
+    @State private var failed = false
+    @State private var busy = false
+    @State private var loaded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Custom endpoint")
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Optional. An OpenAI-compatible server — llama.cpp, Ollama, LM Studio, vLLM, or a relay — that reads Magic's Local prompts instead of Apple's on-device model. It gets the request and your media file names, and nothing else; the key stays on this Mac.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+                field("Address", "http://127.0.0.1:8080/v1", $base)
+                field("API key (optional)", "", $key)
+                field("Model (optional)", "", $model)
+                HStack(spacing: 10) {
+                    Button(busy ? "Testing…" : "Test & Save") { Task { await test() } }
+                        .controlSize(.small)
+                        .disabled(busy || base.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Clear") { clear() }
+                        .controlSize(.small)
+                        .disabled(busy)
+                    Spacer()
+                }
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(failed ? Color(hex: 0xE5735C) : Theme.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            if let s = CustomEndpoint.settings {
+                base = s.baseURL
+                key = s.apiKey
+                model = s.model
+                status = "In use: \(s.baseURL)"
+            }
+        }
+    }
+
+    private func field(_ label: String, _ placeholder: String, _ text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textDim)
+                .frame(width: 130, alignment: .leading)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+        }
+    }
+
+    private func test() async {
+        busy = true
+        status = ""
+        defer { busy = false }
+        let s = CustomEndpointSettings(baseURL: base, apiKey: key, model: model)
+        do {
+            let ids = try await CustomEndpoint.models(s)
+            CustomEndpoint.settings = s
+            failed = false
+            status = "Connected. Models: " + ids.joined(separator: ", ")
+        } catch let f as LocalBrain.Failure {
+            failed = true
+            status = f.message
+        } catch {
+            failed = true
+            status = "Couldn't reach the endpoint: \(error.localizedDescription)"
+        }
+    }
+
+    private func clear() {
+        CustomEndpoint.settings = nil
+        base = ""
+        key = ""
+        model = ""
+        failed = false
+        status = "Cleared. Local goes back to Apple's on-device model."
     }
 }
 

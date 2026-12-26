@@ -114,7 +114,8 @@ enum LocalBrain {
         return "Describing what you want needs macOS 26 or later with Apple Intelligence."
     }
 
-    static var available: Bool { unavailableReason == nil }
+    /// Local can answer when Apple's model can, or when a custom endpoint is set in Settings › Magic.
+    static var available: Bool { CustomEndpoint.settings != nil || unavailableReason == nil }
 
     struct Failure: Error { let message: String }
 
@@ -370,6 +371,22 @@ enum LocalBrain {
         return out
     }
 
+    /// The system prompt both brains get: Apple's on-device model, or a custom endpoint set in
+    /// Settings › Magic.
+    static func instructions(media: [MediaAsset]) -> String {
+        """
+        You turn a person's request for editing their video into settings. Set a field ONLY if their \
+        words ask for it; every other field stays "unchanged" (seconds stays 0). Most requests change one \
+        or two fields. The editor can only: set a length, make the pacing calm or fast, put one colour \
+        look on every shot or take looks off, turn music off or add music from their library, and make \
+        the frame vertical, horizontal or square. If they ask for something else (sound effects, a title \
+        or text, a particular story, effects), write just that in cannotDo, in their words; otherwise \
+        leave cannotDo empty. Never mention anything they didn't ask for. Their media files are: \
+        \(media.map(\.name).joined(separator: ", ")). If they name files to use only those, mediaAction is \
+        "only"; to take them out, "remove". Naming files isn't something to put in cannotDo.
+        """
+    }
+
     /// Reads a request into a recipe. `media` is the library, so named items can be picked out.
     static func recipe(for request: String, media: [MediaAsset] = [], pointed: Set<UUID> = [], hasEdit: Bool = false, folder: Bool = false,
                        shows: (UUID) -> SceneTags? = { _ in nil }) async throws -> LocalRecipe {
@@ -377,43 +394,44 @@ enum LocalBrain {
         let words = Transcript.tokens(request).filter { $0.count >= 3 && !Self.notThings.contains($0) }
         let named = media.filter { a in pointed.contains(a.id) || Self.named(in: request, media: [a]).count == 1 }
             + showing(words, in: media, shows: shows).filter { a in !pointed.contains(a.id) && Self.named(in: request, media: [a]).count != 1 }
-        #if canImport(FoundationModels)
-        if #available(macOS 26, *), available {
-            let session = LanguageModelSession(instructions: """
-            You turn a person's request for editing their video into settings. Set a field ONLY if their \
-            words ask for it; every other field stays "unchanged" (seconds stays 0). Most requests change one \
-            or two fields. The editor can only: set a length, make the pacing calm or fast, put one colour \
-            look on every shot or take looks off, turn music off or add music from their library, and make \
-            the frame vertical, horizontal or square. If they ask for something else (sound effects, a title \
-            or text, a particular story, effects), write just that in cannotDo, in their words; otherwise \
-            leave cannotDo empty. Never mention anything they didn't ask for. Their media files are: \
-            \(media.map(\.name).joined(separator: ", ")). If they name files to use only those, mediaAction is \
-            "only"; to take them out, "remove". Naming files isn't something to put in cannotDo.
-            """)
-            do {
-                let out = try await session.respond(to: request, generating: RecipeOut.self).content
-                var r = LocalRecipe()
-                r.seconds = out.seconds > 0 ? Double(out.seconds) : nil
-                r.pace = LocalRecipe.Pace(rawValue: out.pace) ?? .unchanged
-                r.look = out.look == "unchanged" ? nil : out.look
-                r.music = LocalRecipe.Music(rawValue: out.music) ?? .unchanged
-                r.frame = LocalRecipe.Frame(rawValue: out.frame) ?? .unchanged
-                r.cannotDo = out.cannotDo.trimmingCharacters(in: .whitespacesAndNewlines)
-                r = checked(r, against: request)
-                applyMedia(&r, named: named, action: out.mediaAction, request: request, pointed: pointed, hasEdit: hasEdit, folder: folder)
-                let showing = showing(words, in: media, shows: shows)
-                r.shown = showing.map(\.id)
-                if let best = showing.first, let tags = shows(best.id) {
-                    r.asked = askedPhrase(request, matched: words.filter { tags.shows($0) })
+        // Where the seven settings come from: the custom endpoint when one is set, otherwise Apple's model.
+        let out: CustomEndpoint.Fields
+        if let endpoint = CustomEndpoint.settings {
+            out = try await CustomEndpoint.fields(for: request, endpoint: endpoint, instructions: instructions(media: media))
+        } else {
+            #if canImport(FoundationModels)
+            if #available(macOS 26, *), available {
+                let session = LanguageModelSession(instructions: instructions(media: media))
+                do {
+                    let o = try await session.respond(to: request, generating: RecipeOut.self).content
+                    out = CustomEndpoint.Fields(seconds: o.seconds, pace: o.pace, look: o.look, music: o.music,
+                                                frame: o.frame, cannotDo: o.cannotDo, mediaAction: o.mediaAction)
+                } catch {
+                    throw Failure(message: "Apple Intelligence couldn't read that: \(error.localizedDescription)")
                 }
-                r.moments = moments(of: words, in: showing, shows: shows)
-                return r
-            } catch {
-                throw Failure(message: "Apple Intelligence couldn't read that: \(error.localizedDescription)")
+            } else {
+                throw Failure(message: unavailableReason ?? "Apple Intelligence isn't available.")
             }
+            #else
+            throw Failure(message: unavailableReason ?? "Apple Intelligence isn't available.")
+            #endif
         }
-        #endif
-        throw Failure(message: unavailableReason ?? "Apple Intelligence isn't available.")
+        var r = LocalRecipe()
+        r.seconds = out.seconds > 0 ? Double(out.seconds) : nil
+        r.pace = LocalRecipe.Pace(rawValue: out.pace) ?? .unchanged
+        r.look = out.look == "unchanged" ? nil : out.look
+        r.music = LocalRecipe.Music(rawValue: out.music) ?? .unchanged
+        r.frame = LocalRecipe.Frame(rawValue: out.frame) ?? .unchanged
+        r.cannotDo = out.cannotDo.trimmingCharacters(in: .whitespacesAndNewlines)
+        r = checked(r, against: request)
+        applyMedia(&r, named: named, action: out.mediaAction, request: request, pointed: pointed, hasEdit: hasEdit, folder: folder)
+        let showing = showing(words, in: media, shows: shows)
+        r.shown = showing.map(\.id)
+        if let best = showing.first, let tags = shows(best.id) {
+            r.asked = askedPhrase(request, matched: words.filter { tags.shows($0) })
+        }
+        r.moments = moments(of: words, in: showing, shows: shows)
+        return r
     }
 }
 
