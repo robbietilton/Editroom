@@ -1165,8 +1165,8 @@ enum LocalMagic {
                 var only = Set(found.compactMap { m -> UUID? in if case .clip(let id) = m.mention { return id } else { return nil } })
                 if found.contains(where: { $0.mention == .selected }) || typed.lowercased().contains("selected") { only.formUnion(pointers.selected) }
                 // Hear the clips in the edit that aren't heard yet.
-                for id in Set(p.clips.filter { $0.kind == .video }.compactMap(\.assetID)) {
-                    if let url = model.media.soundURL(id) { _ = await Transcripts.shared.ready(url, limit: 60) }
+                for c in p.clips where c.kind == .video || (c.kind == .audio && c.linkID != nil) {
+                    if let source = model.media.speechSource(for: c) { _ = await Transcripts.shared.ready(source, limit: 60) }
                     guard run == MagicShow.runID else { return }
                 }
                 state.busy = false
@@ -1210,13 +1210,13 @@ enum LocalMagic {
                 if !LocalCaptions.removes(request) {
                     state.status = "Listening"
                     for c in p.clips where LocalCaptions.targets(pointers: pointers, project: p).contains(c.id) {
-                        if let id = c.assetID, let url = model.media.soundURL(id) { _ = await Transcripts.shared.ready(url, limit: 60) }
+                        if let source = model.media.speechSource(for: c) { _ = await Transcripts.shared.ready(source, limit: 60) }
                         guard run == MagicShow.runID else { return }
                     }
                 }
                 state.busy = false
                 state.status = nil
-                let outcome = LocalCaptions.plan(request: request, pointers: pointers, project: model.project) { model.media.transcript($0.id) }
+                let outcome = LocalCaptions.plan(request: request, pointers: pointers, project: model.project) { model.media.transcript($0) }
                 if CommandLine.arguments.contains("--magic-local") {
                     FileHandle.standardError.write("MAGIC LOCAL captions: \(outcome.said) (\(outcome.plan?.tasks.count ?? 0) edits)\n".data(using: .utf8)!)
                 }

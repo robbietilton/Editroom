@@ -373,19 +373,20 @@ enum ReverseAudio {
 
     /// Where a file's reversed sound is kept: named from the file's path, size and date, so it's
     /// made once and reused, even after relaunching.
-    static func cacheURL(for source: URL) -> URL {
-        Reverser.folder.appendingPathComponent(cacheName(for: source) + ".wav")
+    static func cacheURL(for source: URL, trackID: Int32? = nil) -> URL {
+        Reverser.folder.appendingPathComponent(cacheName(for: source, trackID: trackID) + ".wav")
     }
 
     /// A file's name plus a hash of its path, size and date: changes whenever the file does.
-    static func cacheName(for source: URL) -> String {
+    static func cacheName(for source: URL, trackID: Int32? = nil) -> String {
         let attrs = try? FileManager.default.attributesOfItem(atPath: source.path)
         // The file's number on its disk too: one replaced by another of the same name, size and date (a rotated copy)
         // is a new file, so its frames and sound are made again rather than the old ones shown.
         let stamp = "\(source.path)|\(attrs?[.size] ?? 0)|\(attrs?[.modificationDate] ?? Date.distantPast)|\(attrs?[.systemFileNumber] ?? 0)"
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in stamp.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
-        return source.deletingPathExtension().lastPathComponent + "-" + String(hash, radix: 36)
+        let recording = trackID.map { "-audio-\($0)" } ?? ""
+        return source.deletingPathExtension().lastPathComponent + "-" + String(hash, radix: 36) + recording
     }
 
     /// Writes the whole sound of a file backwards as 16-bit stereo WAV. The decoded sound goes to

@@ -1734,7 +1734,7 @@ final class TimelineCanvas: NSView {
                 q.clips[i] = c
             }
         }
-        return CaptionLayout.blocks(q) { model.media.transcript($0.id) }
+        return CaptionLayout.blocks(q) { model.media.transcript($0) }
     }
 
     private func drawCaptions(_ ctx: CGContext, lane: CGRect, dim: Bool) {

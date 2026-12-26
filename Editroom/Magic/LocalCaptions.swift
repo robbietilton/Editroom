@@ -27,7 +27,7 @@ enum LocalCaptions {
         let targets = p.unlocked(p.defaultCaptionTargets)
         guard !targets.isEmpty else { return "No one talks in the cut, so there are no captions." }
         for c in p.clips where targets.contains(c.id) {
-            if let id = c.assetID, let url = model.media.soundURL(id) { _ = await Transcripts.shared.ready(url, limit: 60) }
+            if let source = model.media.speechSource(for: c) { _ = await Transcripts.shared.ready(source, limit: 60) }
         }
         model.amendLastStep { $0.addCaptions(targets) }
         let count = model.captionBlocks.count
@@ -48,7 +48,7 @@ enum LocalCaptions {
     }
 
     static func plan(request: String, pointers: MagicPointers, project p: Project,
-                     transcript: (MediaAsset) -> Transcript?) -> LocalPointed.Outcome {
+                     transcript: (Clip) -> Transcript?) -> LocalPointed.Outcome {
         if removes(request) {
             guard p.captions != nil else { return LocalPointed.Outcome(said: "There are no captions to remove.") }
             let edits: [MagicEdit] = [.change(nil, "No captions") { $0.removeCaptionTrack() }]

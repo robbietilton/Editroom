@@ -34,13 +34,12 @@ enum SelfTest {
                 let media = MediaStore()
                 for f in files {
                     guard let a = await media.importFile(f) else { log("RBENCH can't open \(f.lastPathComponent)"); continue }
-                    // Sound: made once per file (the cached copy is removed first, to time it fresh).
-                    if a.hasAudio || a.kind == .audio {
-                        try? FileManager.default.removeItem(at: ReverseAudio.cacheURL(for: a.url))
+                    if let rt = media.runtimes[a.id], let source = rt.audioSources.first {
+                        try? FileManager.default.removeItem(at: rt.reverseURL(for: source))
                         let t0 = Date()
                         await media.prepareReversedAudio(a.id)?.value
                         log(String(format: "RBENCH %@ %.1fs long: sound reversed in %.2fs (ready=%@)", f.lastPathComponent, a.duration,
-                                   Date().timeIntervalSince(t0), media.runtimes[a.id]?.reversedAudio != nil ? "yes" : "no"))
+                                   Date().timeIntervalSince(t0), source.reversedAudio != nil ? "yes" : "no"))
                     }
                     // Picture: frames played backwards in order, as fast as they come.
                     if let frames = media.runtimes[a.id]?.reverseFrames {
@@ -208,7 +207,9 @@ enum SelfTest {
         guard let asset = await media.importFile(file) else { return log("ENHANCE CHECK can't import \(file.path)") }
         let started = Date()
         await media.prepareEnhancedAudio(asset.id)?.value
-        let stems = AudioEnhancer.stems(for: URL(fileURLWithPath: asset.path))
+        guard let rt = media.runtimes[asset.id], let stems = rt.audioSources.first?.enhancedAudio, stems.count == 2 else {
+            return log("ENHANCE CHECK couldn't load both stems")
+        }
         log(String(format: "ENHANCE CHECK made in %.1fs for %.1fs", Date().timeIntervalSince(started), asset.duration))
         /// Mono samples at 48 kHz from any file with sound.
         func samples(_ url: URL) async -> [Float] {
@@ -235,10 +236,11 @@ enum SelfTest {
             for v in x { let v = Double(v), y = b0 * v + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; e += y * y }
             return 10 * log10(e + 1e-12)
         }
-        let original = await samples(file)
-        let names = ["voice", "rest"], urls = [stems.voice, stems.rest]
+        let original = await samples(rt.asset.url)
+        let names = ["voice", "rest"], urls = stems.map { $0.asset.url }
         var versions: [[Float]] = []
         for u in urls { versions.append(await samples(u)) }
+        guard !original.isEmpty, versions.allSatisfy({ !$0.isEmpty }) else { return log("ENHANCE CHECK couldn't read samples") }
         // Levels from the same sound track the enhancement uses (a phone video can have a second, spatial one).
         func level(_ x: [Float]) -> Double { 10 * log10(x.reduce(0.0) { $0 + Double($1 * $1) } / Double(max(x.count, 1)) + 1e-12) }
         let o = level(original)
@@ -4366,7 +4368,7 @@ enum SelfTest {
                 var ta = Clip(trackID: sa1, kind: .audio, assetID: talk.id, start: 0, duration: 10); ta.linkID = link
                 var broll = Clip(trackID: sv1, kind: .video, assetID: a.id, start: 10, duration: 3); broll.linkID = UUID()
                 sp.clips = [tv, ta, broll]
-                let cutPlan = LocalSpeech.plan(project: sp, only: nil) { $0 == talk.id ? said : Transcript(words: [], language: "") }
+                let cutPlan = LocalSpeech.plan(project: sp, only: nil) { $0.assetID == talk.id ? said : Transcript(words: [], language: "") }
                 var sq = cutPlan.plan?.base ?? sp
                 for task in cutPlan.plan?.tasks ?? [] { task.edit.apply(&sq, 1) }
                 let vids = sq.clips.filter { $0.trackID == sv1 }.sorted { $0.start < $1.start }
@@ -4506,7 +4508,7 @@ enum SelfTest {
             let said: [(String, Double, Double)] = [("hello", 0.2, 0.5), ("so", 1.1, 1.3), ("here's", 1.35, 1.6), ("the", 1.62, 1.7),
                                                     ("thing.", 1.72, 2.0), ("we", 2.8, 2.95), ("made", 3.0, 3.3), ("it", 3.35, 3.5), ("again", 4.5, 4.8)]
             let script = Transcript(words: said.map { Transcript.Word(start: $0.1, end: $0.2, text: $0.0) }, language: "en")
-            let heard: (MediaAsset) -> Transcript? = { _ in script }
+            let heard: (Clip) -> Transcript? = { _ in script }
             // Captioning the video means its sound.
             let targets = p.captionTargets([cv.id])
             let picksSound = targets == [ca.id]

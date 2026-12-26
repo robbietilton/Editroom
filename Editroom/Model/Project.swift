@@ -211,6 +211,9 @@ struct Clip: Identifiable, Codable, Hashable {
     var voiceIsolation: VoiceIsolation?
     /// An equalizer, on a sound clip.
     var eq: Equalizer?
+    var sourceAudio: SourceAudioSelection?
+    var sourceAudioTrackID: Int32? { sourceAudio?.id }
+    var captionSourceID: Int32? { sourceAudio?.isFirst == true ? nil : sourceAudioTrackID }
 
     var isFreeze: Bool { freeze == true }
     var playsBackwards: Bool { reversed == true }
@@ -531,6 +534,29 @@ struct ClipTransform: Codable, Hashable {
 
 enum MediaKind: String, Codable { case video, audio, image }
 
+/// A file as it was when it was opened: its size and when it was last changed.
+struct MediaFileStamp: Codable, Hashable {
+    let size: Int
+    let date: Date
+    /// The file's identity on its disk: a file replaced by another of the same name (a rotated copy, say, that
+    /// kept its size and date) is a different file.
+    let number: Int
+    init?(_ path: String) {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: path),
+              let date = a[.modificationDate] as? Date else { return nil }
+        size = (a[.size] as? NSNumber)?.intValue ?? 0
+        self.date = date
+        number = (a[.systemFileNumber] as? NSNumber)?.intValue ?? 0
+    }
+}
+
+/// Track numbers are local to one file. A replacement can use the same number for different sound.
+struct SourceAudioSelection: Codable, Hashable {
+    let id: Int32
+    let file: MediaFileStamp
+    let isFirst: Bool
+}
+
 struct MediaAsset: Identifiable, Codable, Hashable {
     var id = UUID()
     var path: String
@@ -696,6 +722,16 @@ extension Project {
         if track.muted { return false }
         return !audioTracks.contains(where: \.solo) || track.solo
     }
+
+    var duckingSources: Set<UUID> {
+        Set(audioTracks.filter(isAudible).compactMap(\.duckUnder))
+    }
+
+    var audibleAudioClips: [Clip] {
+        let lanes = Set(audioTracks.filter { isAudible($0) && dbToLinear($0.gainDB) > 0 }.map(\.id))
+        return clips.filter { $0.kind == .audio && lanes.contains($0.trackID) && dbToLinear($0.gainDB) > 0 }
+    }
+
     func index(of id: UUID) -> Int? { clips.firstIndex { $0.id == id } }
 
     func tracks(_ kind: TrackKind) -> [Track] { kind == .video ? videoTracks : audioTracks }

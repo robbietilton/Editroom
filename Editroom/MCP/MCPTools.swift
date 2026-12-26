@@ -253,14 +253,14 @@ enum MCPTools {
 
         case "get_transcript":
             let asset = try assetArg(args, p)
-            guard asset.kind != .image, let url = model.media.soundURL(asset.id) else {
+            guard asset.kind != .image, let source = model.media.speechSource(asset.id) else {
                 return json(["asset_id": asset.id.uuidString, "status": "no_sound", "note": "\(asset.name) has no sound."])
             }
             guard Transcripts.available else {
                 return json(["asset_id": asset.id.uuidString, "status": "unavailable", "note": "Hearing speech needs macOS 26 on this Mac."])
             }
-            guard let t = await Transcripts.shared.ready(url) else {
-                if Transcripts.shared.state(for: url) == .unsupported, let language = Transcripts.shared.unsupportedLanguage {
+            guard let t = await Transcripts.shared.ready(source) else {
+                if Transcripts.shared.state(for: source) == .unsupported, let language = Transcripts.shared.unsupportedLanguage {
                     return json(["asset_id": asset.id.uuidString, "status": "unsupported_language",
                                  "note": "\(language) speech can't be transcribed on this Mac (Apple's on-device speech recognition doesn't have it). The person can choose the speech language in Editroom's Settings › General."])
                 }
@@ -425,14 +425,14 @@ enum MCPTools {
             if args["edit"] != nil, p.captions == nil, targets.isEmpty { throw MCPToolError("There are no captions to edit.") }
             // What's said in them, heard first, so the captions are there when this returns.
             for c in p.clips where targets.contains(c.id) {
-                if let id = c.assetID, let url = model.media.soundURL(id) { _ = await Transcripts.shared.ready(url) }
+                if let source = model.media.speechSource(for: c) { _ = await Transcripts.shared.ready(source) }
             }
             // Captions to fix, found on the captions as they'll be once these clips are captioned and look as asked.
             let restyle = try captionStyleChange(args)
             var after = p
             after.addCaptions(targets)
             if after.captions != nil { restyle(&after.captions!.style) }
-            let shown = CaptionLayout.blocks(after) { model.media.transcript($0.id) }
+            let shown = CaptionLayout.blocks(after) { model.media.transcript($0) }
             var fixes: [(CaptionBlock, String)] = []
             for e in args["edit"] as? [[String: Any]] ?? [] {
                 guard let at = double(e["at"]), let text = e["text"] as? String else {
@@ -1116,7 +1116,7 @@ enum MCPTools {
     /// The caption track and its captions, as set_captions returns them.
     @MainActor private static func captionsJSON(_ p: Project, _ model: EditorModel) -> Any {
         guard let track = p.captions else { return NSNull() }
-        let blocks = CaptionLayout.blocks(p) { model.media.transcript($0.id) }
+        let blocks = CaptionLayout.blocks(p) { model.media.transcript($0) }
         var out = captionStyleJSON(track.style)
         out["hidden"] = track.hidden
         out["clip_ids"] = p.captionedClips.map(\.id.uuidString)
@@ -1825,7 +1825,7 @@ extension MCPTools {
             let group = p.unlocked(p.linked([c.id]))
             let backwards = !c.playsBackwards
             for m in p.clips where group.contains(m.id) && m.kind == .audio && backwards {
-                if let id = m.assetID { model.media.prepareReversedAudio(id) }
+                if let id = m.assetID { model.media.prepareReversedAudio(id, trackID: m.sourceAudioTrackID) }
             }
             try await perform([.change(c.id, backwards ? "Reverse" : "Forwards") { q in
                 for i in q.clips.indices where group.contains(q.clips[i].id) && q.clips[i].playsSource && q.clips[i].reversedFrom == nil {

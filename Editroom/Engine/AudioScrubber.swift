@@ -82,24 +82,25 @@ final class AudioScrubber: @unchecked Sendable {
         var h = Hasher()
         h.combine(project.audioTracks)
         // Scrubbing plays without the equalizers, so a change to one doesn't render the mix again.
-        for var c in project.clips where c.kind == .audio { c.eq = nil; h.combine(c) }
-        for a in project.assets where a.kind != .image { h.combine(a.id); h.combine(media.runtimes[a.id] != nil); h.combine(media.runtimes[a.id]?.reversedAudio != nil) }
+        let controls = project.duckingSources
+        for c in project.clips where c.kind == .audio {
+            media.hashAudio(c, into: &h)
+            if controls.contains(c.trackID) { h.combine(media.waveform(c) != nil) }
+        }
         let print = h.finalize()
         guard print != fingerprint else { return }
         fingerprint = print
+        renderTask?.cancel()
+        os_unfair_lock_lock(&lock); samples = []; remaining = 0; os_unfair_lock_unlock(&lock)
+        ready = false
         guard project.duration > 0, project.duration < Self.maxSeconds,
               let built = CompositionBuilder.build(project: project, media: media, renderSize: CGSize(width: 16, height: 16),
-                                                   includeVideo: false, includeAudio: true), built.hasAudio else {
-            os_unfair_lock_lock(&lock); samples = []; remaining = 0; os_unfair_lock_unlock(&lock)
-            ready = false
-            return
-        }
-        renderTask?.cancel()
+                                                   includeVideo: false, includeAudio: true), built.hasAudio else { return }
         let comp = built.composition, mix = built.audioMix, boost = built.audioBoost
         renderTask = Task.detached(priority: .utility) { [weak self] in
             guard let rendered = Self.renderAll(comp, mix: mix, boost: boost), !Task.isCancelled else { return }
             await MainActor.run {
-                guard let self else { return }
+                guard let self, self.fingerprint == print else { return }
                 os_unfair_lock_lock(&self.lock)
                 self.samples = rendered
                 os_unfair_lock_unlock(&self.lock)

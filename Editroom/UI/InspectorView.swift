@@ -461,13 +461,12 @@ struct InspectorView: View {
         if let c = clips.first(where: { $0.voiceIsolation != nil }), let e = c.voiceIsolation {
             let have = clips.filter { $0.voiceIsolation != nil }
             let ids = Set(have.map(\.id))
-            let files = Set(have.compactMap(\.assetID))
             InspectorSection("Voice Isolation", menu: sectionMenu(.voiceIsolation, source: have.count == 1 ? c : nil,
                                                                   resettable: true,
                                                                   reset: e == VoiceIsolation(on: e.on) ? nil : { effect(ids) { $0.voiceIsolation = VoiceIsolation(on: e.on) } },
                                                                   remove: { effect(ids) { $0.voiceIsolation = nil } }),
                              accessory: AnyView(CaptionEye(on: e.on) { effect(ids) { $0.voiceIsolation?.on.toggle() } }),
-                             status: AnyView(EnhanceStatus(media: model.media, files: files))) {
+                             status: AnyView(EnhanceStatus(media: model.media, clips: have))) {
                 ParamRow(icon: .symbol("waveform"), label: "Amount", value: e.amount, range: 0...100,
                          format: { "\(Int($0.rounded()))%" }, onEditing: done,
                          onChange: { v in liveEffect(ids) { $0.voiceIsolation?.amount = v.rounded() } })
@@ -2292,10 +2291,10 @@ private struct AddEffectButton: View {
 /// While a file's sound is being split for Voice Isolation: a small spinner and how far along, beside the section's title.
 private struct EnhanceStatus: View {
     @ObservedObject var media: MediaStore
-    let files: Set<UUID>
+    let clips: [Clip]
 
     var body: some View {
-        let working = files.compactMap { media.enhanceProgress[$0] }
+        let working = clips.compactMap { media.enhanceProgress(for: $0) }
         if !working.isEmpty {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini).scaleEffect(0.8).frame(width: 10, height: 10)

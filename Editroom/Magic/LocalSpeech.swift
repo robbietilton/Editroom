@@ -16,7 +16,7 @@ enum LocalSpeech {
     static let join = 0.45, keepBefore = 0.12, keepAfter = 0.2, shortest = 0.3
 
     /// The cut, for these shots (nil: every shot on the main picture track).
-    static func plan(project p: Project, only: Set<UUID>?, transcript: (UUID) -> Transcript?) -> LocalPointed.Outcome {
+    static func plan(project p: Project, only: Set<UUID>?, transcript: (Clip) -> Transcript?) -> LocalPointed.Outcome {
         guard let track = p.videoTracks.first(where: { t in p.clips.contains { $0.trackID == t.id && $0.kind == .video } }) else {
             return LocalPointed.Outcome(said: "There are no video shots on the timeline.")
         }
@@ -27,8 +27,11 @@ enum LocalSpeech {
         var cuts: [(start: Double, end: Double)] = []
         var talking = 0, unheard = 0
         for c in shots {
-            guard let id = c.assetID else { continue }
-            guard let t = transcript(id) else { unheard += 1; continue }
+            let linked = p.clips.filter { $0.kind == .audio && $0.linkID != nil && $0.linkID == c.linkID }
+            guard linked.count <= 1 else {
+                return LocalPointed.Outcome(said: "Choose one source recording before cutting pauses.")
+            }
+            guard let t = transcript(linked.first ?? c) else { unheard += 1; continue }
             guard abs(c.speed - 1) < 1e-3, !c.isReversed else { continue }
             let s0 = c.sourceStart, s1 = c.sourceStart + c.duration
             let talk = t.speech(gap: join).filter { $0.end > s0 && $0.start < s1 }

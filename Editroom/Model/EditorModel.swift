@@ -261,6 +261,13 @@ final class EditorModel: ObservableObject {
         media.onStillLoaded = { [weak self] in self?.setNeedsRebuild() }
         media.onReverseReady = { [weak self] in self?.setNeedsRebuild() }
         media.onEnhanceReady = { [weak self] in self?.setNeedsRebuild() }
+        media.onWaveformReady = { [weak self] id in
+            guard let self else { return }
+            let controls = self.project.duckingSources
+            if !controls.isEmpty, self.project.clips.contains(where: { $0.assetID == id && controls.contains($0.trackID) }) {
+                self.setNeedsRebuild()
+            }
+        }
         Task {
             await BaseVideo.load()
             self.setNeedsRebuild()
@@ -550,7 +557,7 @@ final class EditorModel: ObservableObject {
                             // `--handoff-captions`: with the clips captioned (heard first).
                             if args.contains("--handoff-captions") {
                                 self.addCaptions(to: [])
-                                if let url = self.media.soundURL(a.id) { _ = await Transcripts.shared.ready(url) }
+                                if let source = self.media.speechSource(a.id) { _ = await Transcripts.shared.ready(source) }
                                 FileHandle.standardError.write("CAPTIONS \(self.captionBlocks.count)\n".data(using: .utf8)!)
                             }
                             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -1147,6 +1154,11 @@ final class EditorModel: ObservableObject {
         rebuildPending = false
         if isBackground { rebuildOnWake = true; return }
         lastRebuild = CACurrentMediaTime()
+        for clip in project.captionedClips {
+            if let source = media.speechSource(for: clip), Transcripts.shared.state(for: source) == nil {
+                Transcripts.shared.make(source)
+            }
+        }
         engine.rebuild(project: project, media: media, at: playhead, refresh: refreshPlayer)
         // Defer full-timeline AudioScrubber re-rendering while actively playing so mute/solo/live edits
         // don't spin up a background full-length audio decode competing with playback.
@@ -2377,10 +2389,10 @@ final class EditorModel: ObservableObject {
         h.combine(project.captionFixes)
         h.combine(transcriptVersion)
         // Which of their files have loaded: a project just opened has none yet, and its captions come in as they do.
-        for c in project.captionedClips { h.combine(c.assetID.map { media.soundURL($0) != nil } ?? false) }
+        for c in project.captionedClips { h.combine(media.speechSource(for: c)) }
         let key = h.finalize()
         if let c = captionCache, c.key == key { return c.blocks }
-        let blocks = CaptionLayout.blocks(project) { media.transcript($0.id) }
+        let blocks = CaptionLayout.blocks(project) { media.transcript($0) }
         captionCache = (key, blocks)
         return blocks
     }
@@ -2388,8 +2400,8 @@ final class EditorModel: ObservableObject {
     /// Clips that will have captions once what's said in them has been heard.
     var captionsWaiting: Bool {
         project.captionedClips.contains { c in
-            guard let id = c.assetID, let url = media.soundURL(id) else { return false }
-            let state = Transcripts.shared.state(for: url)
+            guard let source = media.speechSource(for: c) else { return false }
+            let state = Transcripts.shared.state(for: source)
             return state == .waiting || state == .working
         }
     }
@@ -2407,7 +2419,7 @@ final class EditorModel: ObservableObject {
         let targets = project.unlocked(everything && !talking.isEmpty ? talking : project.captionTargets(picked))
         guard !targets.isEmpty else { return 0 }
         for c in project.clips where targets.contains(c.id) {
-            if let id = c.assetID, let url = media.soundURL(id) { Transcripts.shared.make(url, soon: true) }
+            if let source = media.speechSource(for: c) { Transcripts.shared.make(source, soon: true) }
         }
         mutate { $0.addCaptions(targets) }
         return targets.count
@@ -2459,8 +2471,7 @@ final class EditorModel: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             for c in clips {
-                guard let id = c.assetID, let url = self.media.soundURL(id) else { return }
-                guard let heard = await Transcripts.shared.ready(url) else { return }
+                guard let source = self.media.speechSource(for: c), let heard = await Transcripts.shared.ready(source) else { return }
                 let lo = c.sourceStart, hi = c.sourceStart + c.sourceLength
                 if heard.words.contains(where: { $0.end > lo && $0.start < hi }) { return }
             }
@@ -2635,8 +2646,9 @@ final class EditorModel: ObservableObject {
             changes = [:]
         }
         let ids = Set(targets.map(\.id))
-        let audio = Set(targets.filter { $0.kind == .audio && !$0.isReversed }.compactMap(\.assetID))
-        for id in audio { media.prepareReversedAudio(id) }
+        for c in targets where c.kind == .audio && !c.isReversed {
+            if let id = c.assetID { media.prepareReversedAudio(id, trackID: c.sourceAudioTrackID) }
+        }
         mutate { p in
             for i in p.clips.indices {
                 let id = p.clips[i].id
@@ -3527,7 +3539,7 @@ final class EditorModel: ObservableObject {
     func reloadChangedMedia() {
         // Missing files put back while Editroom was in the background come back too.
         if project.assets.contains(where: { a in
-            media.looksOffline(a) && MediaStore.FileStamp(a.path).map { reopenTried[a.id] != $0 } == true
+            media.looksOffline(a) && MediaFileStamp(a.path).map { reopenTried[a.id] != $0 } == true
         }) {
             Task { await reopenReturned() }
         }
@@ -3548,14 +3560,14 @@ final class EditorModel: ObservableObject {
     }
 
     /// Missing items' files as they were when last tried, so an unreadable one isn't tried over and over.
-    private var reopenTried: [UUID: MediaStore.FileStamp] = [:]
+    private var reopenTried: [UUID: MediaFileStamp] = [:]
 
     /// Items whose files are back at the same place (put back after being deleted or moved away): opened
     /// again, and their clips show them. With ids (imported again), those that are missing or whose file
     /// isn't the one that was opened (deleted and put back while open); with nil, every missing one.
     func reopenReturned(_ ids: Set<UUID>? = nil) async {
         let back = Set(project.assets.filter { a in
-            guard (ids?.contains(a.id) ?? true), let stamp = MediaStore.FileStamp(a.path) else { return false }
+            guard (ids?.contains(a.id) ?? true), let stamp = MediaFileStamp(a.path) else { return false }
             guard media.isOffline(a) || (ids != nil && !media.changedOnDisk([a]).isEmpty) else { return false }
             // Looked for on its own (coming back to Editroom): a file that couldn't be opened isn't tried
             // again until it changes.

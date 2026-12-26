@@ -34,10 +34,10 @@ enum LocalCombined {
                     // What's said in the clips to caption, the new ones too, heard first.
                     onListening()
                     for c in now.clips where LocalCaptions.targets(pointers: pointers, project: now).contains(c.id) {
-                        if let id = c.assetID, let url = model.media.soundURL(id) { _ = await Transcripts.shared.ready(url, limit: 60) }
+                        if let source = model.media.speechSource(for: c) { _ = await Transcripts.shared.ready(source, limit: 60) }
                     }
                 }
-                outcome = LocalCaptions.plan(request: request, pointers: pointers, project: now) { model.media.transcript($0.id) }
+                outcome = LocalCaptions.plan(request: request, pointers: pointers, project: now) { model.media.transcript($0) }
             }
             said.append(outcome.said)
             guard let plan = outcome.plan else { continue }

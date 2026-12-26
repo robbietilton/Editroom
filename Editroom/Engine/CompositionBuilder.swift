@@ -324,15 +324,20 @@ enum CompositionBuilder {
                 let duckLow = dbToLinear(track.duckDB)
                 for clip in clips {
                     guard clip.speedRange.hi <= 32, clip.speedRange.lo >= 1.0 / 32,
-                          let id = clip.assetID, let rt = media.runtimes[id], var src = rt.audioTrack else { continue }
+                          let id = clip.assetID, let recording = media.audioSource(for: clip) else { continue }
                     var clip = clip
-                    var sourceRange = rt.audioRange
+                    var src = recording.track, sourceRange = recording.range
                     if clip.playsBackwards {
                         // The reversed sound runs from the end of the file's sound; line it up with the
                         // file's length, which a reversed clip's source time is measured from.
-                        guard let r = media.reversedAudio(id), let length = project.asset(id)?.duration else { hasher.combine(-1); continue }
-                        clip.sourceStart += r.range.duration.seconds - length
-                        clip.ramp = clip.ramp?.shifted(by: r.range.duration.seconds - length)
+                        guard let r = recording.reversedAudio, let length = project.asset(id)?.duration else {
+                            media.prepareReversedAudio(id, trackID: recording.id)
+                            hasher.combine(-1)
+                            continue
+                        }
+                        let offset = sourceRange.end.seconds - length
+                        clip.sourceStart += offset
+                        clip.ramp = clip.ramp?.shifted(by: offset)
                         src = r.track
                         sourceRange = r.range
                         hasher.combine(-2)
@@ -349,11 +354,12 @@ enum CompositionBuilder {
                     // in place of the file's own sound. Until they're made it plays as it was (a rebuild follows).
                     var sources: [(track: AVAssetTrack, range: CMTimeRange, share: Double)] = [(src, sourceRange, 1)]
                     if let e = clip.voiceIsolation, e.on, !clip.playsBackwards {
-                        if let stems = media.enhancedAudio(id) {
+                        if let stems = recording.enhancedAudio {
                             let mix = e.mix
                             sources = zip(stems, [mix.voice, mix.rest]).filter { $0.1 > 0.001 }.map { ($0.0.track, $0.0.range, $0.1) }
                             hasher.combine(e)
                         } else {
+                            media.prepareEnhancedAudio(id, trackID: recording.id)
                             hasher.combine(-3)
                         }
                     }
@@ -473,7 +479,7 @@ enum CompositionBuilder {
         // Captions: read from what's said in the captioned clips, unless the caption track is hidden.
         var captions: [CaptionLayer] = []
         if includeVideo, let track = project.captions, !track.hidden {
-            captions = CaptionRenderer.layers(CaptionLayout.blocks(project) { media.transcript($0.id) }, style: track.style)
+            captions = CaptionRenderer.layers(CaptionLayout.blocks(project) { media.transcript($0) }, style: track.style)
         }
         let fullInstruction = TimelineInstruction(timeRange: range, layers: layers, trackIDs: requiredTracks, canvas: canvas, offset: offset,
                                                   captions: captions, upscale: upscale && !hdr, hdr: hdr)
@@ -563,6 +569,7 @@ enum CompositionBuilder {
 
     @MainActor private static func hash(_ clip: Clip, media: MediaStore, into hasher: inout Hasher) {
         hasher.combine(clip.assetID)
+        hasher.combine(clip.sourceAudioTrackID)
         // The file the item has open: reloaded from disk (a rotated copy saved over it), it's a new one, so the
         // player builds afresh instead of keeping what it made from the old file.
         if let id = clip.assetID, let rt = media.runtimes[id] { hasher.combine(ObjectIdentifier(rt)) }
@@ -577,6 +584,14 @@ enum CompositionBuilder {
     /// Places one clip's media on a composition track, applying speed by scaling the inserted range.
     private static func insert(_ clip: Clip, source: AVAssetTrack, range: CMTimeRange,
                                into track: AVMutableCompositionTrack, cursor: inout CMTime) -> Bool {
+        var clip = clip
+        if clip.kind == .audio, clip.sourceStart < range.start.seconds {
+            let gap = clip.timelineSpan(from: clip.sourceStart, to: range.start.seconds)
+            guard gap < clip.duration else { return false }
+            clip.start += gap
+            clip.duration -= gap
+            clip.sourceStart = range.start.seconds
+        }
         let position = clip.kind == .video ? videoTime : time
         let start = position(clip.start)
         let end = position(clip.end)
