@@ -264,7 +264,7 @@ final class MagicThinking: NSObject {
             for c in model.project.clips {
                 // Every title and sound, and the clips of the items being studied.
                 if let a = c.assetID, let assets, (c.kind == .video || c.kind == .image), !assets.contains(a) { continue }
-                if let r = canvas.magicWindowRect(of: c, in: model.project).map(toOverlay), visible.intersects(r) {
+                if let r = toOverlay(canvas.magicWindowRect(of: c, in: model.project)), visible.intersects(r) {
                     rects.append(r.intersection(visible))
                 }
             }
@@ -283,8 +283,8 @@ final class MagicThinking: NSObject {
     /// A Media item's picture, if most of it is scrolled into view (only the part on screen); nil when
     /// it's mostly out of sight, so nothing is scanned where there's nothing to see.
     private func mediaRect(_ asset: UUID) -> CGRect? {
-        guard let r = MagicAnchors.rect(asset.uuidString).map(toOverlay) else { return nil }
-        guard let list = (MagicAnchors.rect("libraryList") ?? MagicAnchors.rect("library")).map(toOverlay) else { return r }
+        guard let r = toOverlay(MagicAnchors.rect(asset.uuidString)) else { return nil }
+        guard let list = toOverlay(MagicAnchors.rect("libraryList") ?? MagicAnchors.rect("library")) else { return r }
         // Any part on screen is scanned, cut off at the list's edge like the picture is.
         return Self.mostlyIn(r, list, share: 0)
     }
@@ -307,7 +307,7 @@ final class MagicThinking: NSObject {
         // nothing when neither is (the panel doesn't scroll on its own while the editor is locked).
         var rect: CGRect?
         if let model, let canvas = TimelineCanvas.current, let c = model.project.clips.first(where: { $0.assetID == asset }),
-           let r = canvas.magicWindowRect(of: c, in: model.project).map(toOverlay) {
+           let r = toOverlay(canvas.magicWindowRect(of: c, in: model.project)) {
             rect = Self.mostlyIn(r, toOverlay(canvas.convert(canvas.bounds, to: nil)))
         }
         guard let rect = rect ?? mediaRect(asset) else { return }
@@ -330,7 +330,7 @@ final class MagicThinking: NSObject {
         let clips = project.clips.filter { !linkedSound($0) } + project.clips.filter(linkedSound)
         for c in clips {
             let key = "\(c.trackID)|\(Int(c.start * 100))|\(Int(c.duration * 100))"
-            guard !ghostKeys.contains(key), let r = canvas.magicWindowRect(of: c, in: project).map(toOverlay),
+            guard !ghostKeys.contains(key), let r = toOverlay(canvas.magicWindowRect(of: c, in: project)),
                   r.width > 3 else { continue }
             ghostKeys.append(key)
             // One after another, a little apart; a video's sound with its video.
@@ -361,10 +361,10 @@ final class MagicThinking: NSObject {
         link = l
     }
 
-    private var buttonRect: CGRect? { MagicAnchors.rect("magicButton").map(toOverlay) }
+    private var buttonRect: CGRect? { toOverlay(MagicAnchors.rect("magicButton")) }
 
     private var viewerRect: CGRect {
-        MagicAnchors.rect("viewer").map(toOverlay)
+        toOverlay(MagicAnchors.rect("viewer"))
             ?? CGRect(x: 300, y: 80, width: max(200, (host?.frame.width ?? 1200) - 640), height: 360)
     }
 
@@ -524,7 +524,7 @@ final class MagicThinking: NSObject {
                 }
                 if there || !showing { g.landed = t }
             }
-            if let canvas, let r = canvas.magicWindowRect(of: g.clip, in: g.project).map(toOverlay)?.insetBy(dx: 1, dy: 3) {
+            if let canvas, let r = toOverlay(canvas.magicWindowRect(of: g.clip, in: g.project))?.insetBy(dx: 1, dy: 3) {
                 if r.size != g.size {
                     g.size = r.size
                     g.shape.path = CGPath(roundedRect: CGRect(origin: .zero, size: r.size), cornerWidth: min(6, r.width / 2),
@@ -540,6 +540,11 @@ final class MagicThinking: NSObject {
             g.shape.opacity = Float(alpha)
             g.fill.opacity = Float(max(0, (g.progress - 0.6) / 0.4) * alpha)
         }
+    }
+
+    private func toOverlay(_ r: NSRect?) -> CGRect? {
+        guard let r else { return nil }
+        return toOverlay(r)
     }
 
     private func toOverlay(_ r: NSRect) -> CGRect {
