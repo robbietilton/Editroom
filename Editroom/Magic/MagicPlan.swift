@@ -89,6 +89,43 @@ enum MagicEdit {
 
     var label: String { label(1) }
 
+    static func hasRecordingSpace(_ edits: [MagicEdit], in project: Project) -> Bool {
+        var proposed = project
+        for edit in edits {
+            switch edit {
+            case .place(let clips, _):
+                guard proposed.canPlace(clips) else { return false }
+            case .move(let ids, _, _, _), .trimHead(let ids, _, _), .trimTail(let ids, _, _):
+                guard proposed.hasLinkedRecordings else { continue }
+                let before = proposed
+                edit.apply(&proposed, 1)
+                let moved = ids.compactMap { proposed.clip($0) }
+                guard before.canPlace(moved, replacing: Set(ids)) else { return false }
+            default: break
+            }
+        }
+        return true
+    }
+
+    static func replayableTimingChange(_ id: UUID?, _ label: String, in project: Project,
+                                       _ change: @escaping (inout Project) -> Bool) -> MagicEdit? {
+        let replay = MagicEdit.change(id, label) { _ = change(&$0) }
+        var proposed = project
+        guard change(&proposed) else { return nil }
+        let before = Dictionary(project.clips.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let added = proposed.clips.filter { before[$0.id] == nil }
+        guard !added.isEmpty else { return replay }
+        let removed = Set(before.keys).subtracting(proposed.clips.map(\.id))
+        let updated = Dictionary(uniqueKeysWithValues: proposed.clips.compactMap { c in
+            before[c.id] != nil && before[c.id] != c ? (c.id, c) : nil
+        })
+        return .change(id, label) { p in
+            p.clips.removeAll { removed.contains($0.id) }
+            for i in p.clips.indices { if let c = updated[p.clips[i].id] { p.clips[i] = c } }
+            p.clips += added
+        }
+    }
+
     /// How long the drag or click itself takes, in seconds.
     var performTime: Double {
         switch self {
@@ -218,6 +255,17 @@ struct MagicTask {
 struct MagicPlan {
     var base: Project
     var tasks: [MagicTask]
+
+    static let recordingConflict = "That edit would replace or separate linked recordings. Keep the whole group on free, unlocked tracks or start a new project."
+
+    func localPreview(in project: Project) -> Project? {
+        guard !project.hasLinkedRecordings || base.hasLinkedRecordings else { return nil }
+        var final = base
+        guard final.editRecordingTimes(moveLinkedClips: false, { p in
+            for task in tasks { task.edit.apply(&p, 1) }
+        }) else { return nil }
+        return final
+    }
 
     /// The same edit, in the steps a person would take: a trim or a delete across several clips becomes
     /// one per clip (a video and its linked audio stay one step, as they'd be one click), each with its

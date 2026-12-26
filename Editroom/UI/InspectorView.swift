@@ -20,7 +20,10 @@ struct InspectorView: View {
     @State private var zoomPlayhead: Double?
 
     private var selected: [Clip] {
-        model.project.clips.filter { model.selection.contains($0.id) }
+        let picks = model.project.clips.filter { model.selection.contains($0.id) }
+        guard let link = picks.first?.linkID, picks.allSatisfy({ $0.linkID == link }),
+              picks.contains(where: { $0.kind == .video }) else { return picks }
+        return model.project.clips.filter { $0.linkID == link && !model.project.isLocked($0.trackID) }
     }
 
     var body: some View {
@@ -331,7 +334,7 @@ struct InspectorView: View {
         let audio = clips.filter { $0.kind == .audio }
         let sourced = clips.filter { $0.playsSource }
         let offSpeed = sourced.first.map { abs($0.speed - 1) > 0.001 } ?? false
-        let offGain = audio.first.map { abs($0.gainDB) > 0.001 } ?? false
+        let offGain = audio.contains { abs($0.gainDB) > 0.001 }
 
         // What a title or a solid is comes first: its words, or its colour.
         if clips.count == 1, let c = clips.first {
@@ -361,19 +364,20 @@ struct InspectorView: View {
             let ramped = sourced.first?.isRamped ?? false
             // Like the other sections: Reset puts the whole section back (speed, ramp and volume).
             let single = Set(clips.map { $0.linkID ?? $0.id }).count == 1
-            InspectorSection("Playback", menu: sectionMenu(.playback, source: single ? sourced.first : nil, sound: audio.first,
+            InspectorSection("Playback", menu: sectionMenu(.playback, source: single ? sourced.first : nil, sounds: audio,
                                                            resettable: true, reset: offSpeed || ramped || offGain ? { model.resetPlayback(volume: Set(audio.map(\.id))) } : nil),
                              marked: offSpeed || ramped || offGain) {
-                if let first = audio.first {
-                    ParamRow(icon: .symbol("speaker.wave.2"), label: "Volume",
-                             value: first.gainDB, range: -60...12, format: formatDB,
-                             onEditing: { if !$0 { model.commitLive() } },
-                             onChange: { v in
-                                 let audioIDs = Set(audio.map(\.id))
-                                 model.live(autoCommit: false) { p in
-                                     for i in p.clips.indices where audioIDs.contains(p.clips[i].id) { p.clips[i].gainDB = (v * 10).rounded() / 10 }
-                                 }
-                             })
+                if single, let video = visual.first, video.kind == .video { sourceAudioRow(video) }
+                if single, audio.count > 1 {
+                    let lanes = model.project.audioTracks.map(\.id)
+                    ForEach(audio.sorted { (lanes.firstIndex(of: $0.trackID) ?? 0) < (lanes.firstIndex(of: $1.trackID) ?? 0) }) { sound in
+                        let lane = model.project.trackIndex(sound.trackID, kind: .audio) ?? 0
+                        let source = model.media.audioSourceIndex(for: sound)
+                        let label = source.map { "A\(lane + 1) · Source \($0 + 1)" } ?? "A\(lane + 1) level"
+                        volumeRow(label, sound, ids: [sound.id], width: 80)
+                    }
+                } else if let first = audio.first {
+                    volumeRow("Volume", first, ids: Set(audio.map(\.id)))
                 }
                 if let first = sourced.first {
                     ParamRow(icon: .symbol("clock.arrow.circlepath"), label: "Speed",
@@ -410,7 +414,7 @@ struct InspectorView: View {
                             let sticky = model.sticky
                             model.live(autoCommit: false) { p in
                                 p.clips = origin
-                                p.setRamp(ids: p.linked(ids), speed: shape.mid, points: (shape.p1, shape.p2, shape.p3, shape.p4),
+                                p.setRamp(ids: p.unlockedGroups(ids), speed: shape.mid, points: (shape.p1, shape.p2, shape.p3, shape.p4),
                                           start: shape.start, end: shape.end, sticky: sticky)
                             }
                             // The playhead and viewer follow the dot being dragged, to show the frame it's on
@@ -422,7 +426,7 @@ struct InspectorView: View {
                         }, onSet: { shape in
                             let sticky = model.sticky
                             model.mutate { p in
-                                p.setRamp(ids: p.linked(ids), speed: shape.mid, points: (shape.p1, shape.p2, shape.p3, shape.p4),
+                                p.setRamp(ids: p.unlockedGroups(ids), speed: shape.mid, points: (shape.p1, shape.p2, shape.p3, shape.p4),
                                           start: shape.start, end: shape.end, sticky: sticky)
                             }
                         })
@@ -453,6 +457,66 @@ struct InspectorView: View {
         if !audio.isEmpty { equalizerSection(audio) }
     }
 
+    private func volumeRow(_ label: String, _ sound: Clip, ids: Set<UUID>, width: CGFloat = 52) -> some View {
+        ParamRow(icon: .symbol("speaker.wave.2"), label: label,
+                 value: sound.gainDB, range: -60...12, format: formatDB,
+                 onEditing: { if !$0 { model.commitLive() } },
+                 onChange: { v in liveEffect(ids) { $0.gainDB = (v * 10).rounded() / 10 } }, labelWidth: width)
+    }
+
+    @ViewBuilder private func sourceAudioRow(_ video: Clip) -> some View {
+        if let link = video.linkID, let asset = video.assetID, let sources = model.media.runtimes[asset]?.audioSources {
+            let sounds = model.project.clips.filter { $0.linkID == link && $0.kind == .audio }
+            let ids = sources.map(\.id)
+            let selected = Set(sounds.compactMap { model.media.audioSource(for: $0)?.id })
+            let missing = selected.count != sounds.count
+            if !sounds.isEmpty, sources.count > 1 || missing {
+                let numbers = sources.indices.filter { selected.contains(ids[$0]) }.map { String($0 + 1) }
+                let label = missing ? "Missing source" : "Source " + numbers.joined(separator: " + ")
+                titleRow("Source audio", icon: "waveform") {
+                    MenuField(label: label) {
+                        Section("Use one recording") {
+                            ForEach(sources.indices, id: \.self) { i in
+                                Button(sourceTitle(sources[i], number: i + 1)) {
+                                    model.setSourceAudioTracks([ids[i]], for: video.id)
+                                }
+                            }
+                        }
+                        if sources.count > 1 {
+                            Section("Mix on linked tracks") {
+                                Button("Use all \(ids.count) recordings") { model.setSourceAudioTracks(ids, for: video.id) }
+                                if sources.count > 2, !missing {
+                                    ForEach(sources.indices, id: \.self) { i in
+                                        let on = selected.contains(ids[i])
+                                        if !on || selected.count > 1 {
+                                            Button((on ? "Remove" : "Add") + " Source \(i + 1)") {
+                                                let next = selected.symmetricDifference([ids[i]])
+                                                model.setSourceAudioTracks(ids.filter(next.contains), for: video.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .frame(width: 150)
+                    .disabled(ids.isEmpty || sounds.contains { model.project.isLocked($0.trackID) })
+                    .help("Choose one recording or mix several on separate linked tracks")
+                }
+            }
+        }
+    }
+
+    private func sourceTitle(_ source: SourceAudioTrack, number: Int) -> String {
+        var parts = ["Source \(number)"]
+        if let name = source.name, !name.isEmpty { parts.append(name) }
+        if let language = source.language { parts.append(Locale.current.localizedString(forLanguageCode: language) ?? language) }
+        if source.channels > 0 { parts.append(source.channels == 1 ? "Mono" : source.channels == 2 ? "Stereo" : "\(source.channels) ch") }
+        if source.rate > 0 { parts.append(String(format: "%g kHz", source.rate / 1000)) }
+        if source.start > 0.001 { parts.append(String(format: "+%.3f s", source.start)) }
+        return parts.joined(separator: " · ")
+    }
+
     /// Voice Isolation on the picked sound clips that have it: Amount, how much of everything but the voice is taken out
     /// (100% all of it). The first time, the file's sound is split in the background (a spinner by the title); after that
     /// the slider and the eye change only the mix, at once.
@@ -461,13 +525,12 @@ struct InspectorView: View {
         if let c = clips.first(where: { $0.voiceIsolation != nil }), let e = c.voiceIsolation {
             let have = clips.filter { $0.voiceIsolation != nil }
             let ids = Set(have.map(\.id))
-            let files = Set(have.compactMap(\.assetID))
             InspectorSection("Voice Isolation", menu: sectionMenu(.voiceIsolation, source: have.count == 1 ? c : nil,
                                                                   resettable: true,
                                                                   reset: e == VoiceIsolation(on: e.on) ? nil : { effect(ids) { $0.voiceIsolation = VoiceIsolation(on: e.on) } },
                                                                   remove: { effect(ids) { $0.voiceIsolation = nil } }),
                              accessory: AnyView(CaptionEye(on: e.on) { effect(ids) { $0.voiceIsolation?.on.toggle() } }),
-                             status: AnyView(EnhanceStatus(media: model.media, files: files))) {
+                             status: AnyView(EnhanceStatus(media: model.media, clips: have))) {
                 ParamRow(icon: .symbol("waveform"), label: "Amount", value: e.amount, range: 0...100,
                          format: { "\(Int($0.rounded()))%" }, onEditing: done,
                          onChange: { v in liveEffect(ids) { $0.voiceIsolation?.amount = v.rounded() } })
@@ -514,10 +577,10 @@ struct InspectorView: View {
     // MARK: Section menus
 
     /// The section, clip and + menus all paste from the same snapshot.
-    private func sectionMenu(_ section: EditorModel.ClipSection, source: Clip?, sound: Clip? = nil,
+    private func sectionMenu(_ section: EditorModel.ClipSection, source: Clip?, sounds: [Clip] = [],
                              resettable: Bool = false, reset: (() -> Void)? = nil, remove: (() -> Void)? = nil) -> SectionMenu {
         SectionMenu(
-            copy: source.map { clip in { model.copySection(section, from: clip, sound: sound) } },
+            copy: source.map { clip in { model.copySection(section, from: clip, sounds: sounds) } },
             paste: model.hasSectionCopy(section) ? { model.pasteSection(section) } : nil,
             copyable: true, reset: reset, resettable: resettable, remove: remove)
     }
@@ -834,7 +897,7 @@ struct InspectorView: View {
     /// The ramp button: on, a starter ramp (100%, easing into the speed in the middle of the clip,
     /// back to 100%; a dip to 50% if the speed is 100%); off, the ramp goes and the speed stays.
     private func toggleRamp(_ clip: Clip, ids: Set<UUID>) {
-        let group = model.project.linked(ids)
+        let group = model.project.unlockedGroups(ids)
         let sticky = model.sticky
         if clip.isRamped {
             model.mutate { p in p.retime(ids: group, sticky: sticky) { $0.ramp = nil } }
@@ -854,7 +917,7 @@ struct InspectorView: View {
         // Always derive from the clips as they were when the drag began, so rounding never accumulates.
         model.live(autoCommit: false) { p in
             p.clips = origin
-            p.setSpeed(ids: p.linked(ids), speed: speed, sticky: model.sticky)
+            p.setSpeed(ids: p.unlockedGroups(ids), speed: speed, sticky: model.sticky)
         }
     }
 
@@ -2292,10 +2355,10 @@ private struct AddEffectButton: View {
 /// While a file's sound is being split for Voice Isolation: a small spinner and how far along, beside the section's title.
 private struct EnhanceStatus: View {
     @ObservedObject var media: MediaStore
-    let files: Set<UUID>
+    let clips: [Clip]
 
     var body: some View {
-        let working = files.compactMap { media.enhanceProgress[$0] }
+        let working = clips.compactMap { media.enhanceProgress(for: $0) }
         if !working.isEmpty {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini).scaleEffect(0.8).frame(width: 10, height: 10)

@@ -27,8 +27,8 @@ enum AudioEnhancer {
     }
 
     /// Named from the file (as reversed sound is), and the recipe's version, so a better recipe makes them again.
-    static func stems(for source: URL) -> Stems {
-        let name = ReverseAudio.cacheName(for: source) + "-v1"
+    static func stems(for source: URL, trackID: Int32? = nil) -> Stems {
+        let name = ReverseAudio.cacheName(for: source, trackID: trackID) + "-v1"
         return Stems(voice: folder.appendingPathComponent(name + "-voice.wav"),
                      rest: folder.appendingPathComponent(name + "-rest.wav"))
     }

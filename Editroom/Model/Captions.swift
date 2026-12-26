@@ -75,13 +75,13 @@ struct CaptionStyle: Codable, Hashable {
 enum CaptionAlign: String, Codable, CaseIterable { case left, center, right }
 
 /// A change to one word of a file's transcript, made on a caption: new text, or "" to leave it out.
-/// Kept by file, so a fix shows wherever that file is used.
 struct CaptionFix: Codable, Hashable {
     /// The word's start in the file, which identifies it.
     var start: Double
     var text: String
     /// Joined to the word before: its time goes to that word, whose text says them both.
     var merged: Bool?
+    var sourceAudioTrackID: Int32?
 }
 
 /// One caption: a few words shown together.
@@ -124,7 +124,8 @@ extension Project {
 
     /// The sound clips that captioning these clips means: each one's own sound, or its linked sound.
     func captionTargets(_ ids: Set<UUID>) -> Set<UUID> {
-        let group = linked(ids)
+        let videos = ids.filter { clip($0)?.kind == .video }
+        let group = ids.union(linked(videos))
         return Set(clips.filter { group.contains($0.id) && $0.kind == .audio && $0.playsSource }.map(\.id))
     }
 
@@ -167,10 +168,11 @@ extension Project {
     mutating func setCaptionText(_ block: CaptionBlock, to text: String) {
         let new = text.split(whereSeparator: \.isWhitespace).map(String.init)
         let said = block.covered
+        let trackID = clip(block.clipID)?.captionSourceID
         var fixes = captionFixes?[block.assetID] ?? []
         func set(_ source: Double, _ t: String, merged: Bool = false) {
-            fixes.removeAll { abs($0.start - source) < 0.0005 }
-            fixes.append(CaptionFix(start: source, text: t, merged: merged ? true : nil))
+            fixes.removeAll { $0.sourceAudioTrackID == trackID && abs($0.start - source) < 0.0005 }
+            fixes.append(CaptionFix(start: source, text: t, merged: merged ? true : nil, sourceAudioTrackID: trackID))
         }
         if new.isEmpty {
             for source in said { set(source, "") }
@@ -194,11 +196,12 @@ enum CaptionLayout {
     /// A pause this long starts a new caption.
     static let pause = 0.5
 
-    static func blocks(_ project: Project, transcript: (MediaAsset) -> Transcript?) -> [CaptionBlock] {
+    static func blocks(_ project: Project, transcript: (Clip) -> Transcript?) -> [CaptionBlock] {
         var out: [CaptionBlock] = []
         for clip in project.captionedClips {
-            guard let asset = project.asset(clip.assetID), let script = transcript(asset), !script.isEmpty else { continue }
-            out += blocks(for: clip, asset: asset, words: script.words, fixes: project.captionFixes?[asset.id] ?? [])
+            guard let asset = project.asset(clip.assetID), let script = transcript(clip), !script.isEmpty else { continue }
+            let fixes = project.captionFixes?[asset.id]?.filter { $0.sourceAudioTrackID == clip.captionSourceID } ?? []
+            out += blocks(for: clip, asset: asset, words: script.words, fixes: fixes)
         }
         out.sort { $0.start < $1.start }
         // Overlapping speech (two people at once): each caption gives way to the next.

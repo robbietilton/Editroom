@@ -261,6 +261,13 @@ final class EditorModel: ObservableObject {
         media.onStillLoaded = { [weak self] in self?.setNeedsRebuild() }
         media.onReverseReady = { [weak self] in self?.setNeedsRebuild() }
         media.onEnhanceReady = { [weak self] in self?.setNeedsRebuild() }
+        media.onWaveformReady = { [weak self] id in
+            guard let self else { return }
+            let controls = self.project.duckingSources
+            if !controls.isEmpty, self.project.clips.contains(where: { $0.assetID == id && controls.contains($0.trackID) }) {
+                self.setNeedsRebuild()
+            }
+        }
         Task {
             await BaseVideo.load()
             self.setNeedsRebuild()
@@ -550,7 +557,7 @@ final class EditorModel: ObservableObject {
                             // `--handoff-captions`: with the clips captioned (heard first).
                             if args.contains("--handoff-captions") {
                                 self.addCaptions(to: [])
-                                if let url = self.media.soundURL(a.id) { _ = await Transcripts.shared.ready(url) }
+                                if let source = self.media.speechSource(a.id) { _ = await Transcripts.shared.ready(source) }
                                 FileHandle.standardError.write("CAPTIONS \(self.captionBlocks.count)\n".data(using: .utf8)!)
                             }
                             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -1147,6 +1154,11 @@ final class EditorModel: ObservableObject {
         rebuildPending = false
         if isBackground { rebuildOnWake = true; return }
         lastRebuild = CACurrentMediaTime()
+        for clip in project.captionedClips {
+            if let source = media.speechSource(for: clip), Transcripts.shared.state(for: source) == nil {
+                Transcripts.shared.make(source)
+            }
+        }
         engine.rebuild(project: project, media: media, at: playhead, refresh: refreshPlayer)
         // Defer full-timeline AudioScrubber re-rendering while actively playing so mute/solo/live edits
         // don't spin up a background full-length audio decode competing with playback.
@@ -2109,7 +2121,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Builds the clip (or linked video + audio pair) a payload produces.
-    func makeClips(_ payload: DragPayload, at start: Double, videoTrack: UUID, audioTrack: UUID) -> [Clip] {
+    func makeClips(_ payload: DragPayload, at start: Double, videoTrack: UUID, audioTrack: UUID, dropping: Bool = false) -> [Clip] {
         let dur = payloadDuration(payload)
         switch payload {
         case .solid:
@@ -2130,20 +2142,45 @@ final class EditorModel: ObservableObject {
                 v.linkID = link
                 var au = Clip(trackID: audioTrack, kind: .audio, assetID: id, start: start, duration: dur)
                 au.linkID = link
+                if dropping, let rt = media.runtimes[id], rt.audioSources.count > 1 {
+                    if project.isLocked(videoTrack) || project.overlaps(v) {
+                        v.trackID = project.freeTrack(.video, start: start, duration: dur) ?? TrackToken.newVideo
+                    }
+                    if project.isLocked(audioTrack) || project.overlaps(au) {
+                        au.trackID = project.freeTrack(.audio, start: start, duration: dur) ?? TrackToken.newAudio
+                    }
+                }
                 return [v, au]
             }
         }
     }
 
-    func insert(_ clips: [Clip]) {
-        guard !clips.isEmpty else { return }
-        let ids = Set(clips.map(\.id))
+    @discardableResult
+    func insert(_ clips: [Clip], adding assets: [MediaAsset] = []) -> Bool {
+        guard !clips.isEmpty else { return false }
+        var inserted = false
         mutate { p in
-            p.clips.append(contentsOf: clips)
-            p.materializeTokens()
-            p.resolveOverlaps(keeping: ids)
+            inserted = p.insertClips(clips)
+            if inserted { p.assets.append(contentsOf: assets) }
         }
-        selection = ids
+        guard inserted else { return false }
+        selection = Set(clips.map(\.id))
+        return true
+    }
+
+    func setSourceAudioTracks(_ ids: [Int32], for videoID: UUID) {
+        guard let video = project.clip(videoID), let assetID = video.assetID, let runtime = media.runtimes[assetID] else { return }
+        do {
+            let edit = try SourceAudioEdit(project: project, video: video, available: runtime.audioSources.map(\.id),
+                                           file: media.stamps[assetID], selecting: ids)
+            mutate(edit.apply)
+            selection = project.linked([videoID])
+        } catch {
+            let alert = EditroomAlert()
+            alert.messageText = "Couldn't change source audio"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
     }
 
     func addAtPlayhead(_ payload: DragPayload) {
@@ -2176,16 +2213,18 @@ final class EditorModel: ObservableObject {
     func deleteSelection(ripple: Bool = false) {
         if selection.isEmpty, !captionSelection.isEmpty { return deleteSelectedCaptions() }
         guard !selection.isEmpty else { return }
-        let ids = project.unlocked(project.linked(selection))
+        let ids = project.unlockedGroups(selection)
         guard !ids.isEmpty else { return }
-        mutate { ripple ? $0.rippleDelete(ids: ids) : $0.remove(ids: ids, ripple: false) }
+        mutate { p in
+            if ripple { p.rippleDelete(ids: ids) } else { p.remove(ids: ids, ripple: false) }
+        }
     }
 
     func splitAtPlayhead() {
         let t = playhead
         let under = project.clips.filter { $0.start < t && $0.end > t }
         let selected = under.filter { selection.contains($0.id) }
-        let targets = project.unlocked(project.linked(Set((selected.isEmpty ? under : selected).map(\.id))))
+        let targets = project.unlockedGroups(Set((selected.isEmpty ? under : selected).map(\.id)))
         guard !targets.isEmpty else { return }
         mutate { p in _ = p.split(ids: targets, at: t) }
     }
@@ -2212,8 +2251,9 @@ final class EditorModel: ObservableObject {
             if wasPlaying { play() }
             return
         }
-        mutate { $0.rippleRemove(from: a, to: b, tracks: tracks) }
-        if head { seek(to: a) }
+        var trimmed = false
+        mutate { trimmed = $0.rippleRemove(from: a, to: b, tracks: tracks) }
+        if head, trimmed { seek(to: a) }
         if wasPlaying { play() }
     }
 
@@ -2228,7 +2268,8 @@ final class EditorModel: ObservableObject {
         if selected.isEmpty {
             tracks = Set((p.videoTracks + p.audioTracks).map(\.id))
         } else {
-            let ids = p.linked(Set(selected.map(\.id)))
+            let ids = p.unlockedGroups(Set(selected.map(\.id)))
+            guard !ids.isEmpty else { return nil }
             tracks = Set(p.clips.filter { ids.contains($0.id) }.map(\.trackID))
         }
         let edges = under.filter { tracks.contains($0.trackID) }
@@ -2346,12 +2387,12 @@ final class EditorModel: ObservableObject {
     }
 
     func split(clip id: UUID, at t: Double) {
-        let targets = project.linked([id])
+        let targets = project.unlockedGroups([id])
         mutate { p in _ = p.split(ids: targets, at: t) }
     }
 
     func detachAudio() {
-        let ids = selection
+        let ids = project.unlockedGroups(selection)
         mutate { $0.unlink(ids: ids) }
     }
 
@@ -2377,10 +2418,10 @@ final class EditorModel: ObservableObject {
         h.combine(project.captionFixes)
         h.combine(transcriptVersion)
         // Which of their files have loaded: a project just opened has none yet, and its captions come in as they do.
-        for c in project.captionedClips { h.combine(c.assetID.map { media.soundURL($0) != nil } ?? false) }
+        for c in project.captionedClips { h.combine(media.speechSource(for: c)) }
         let key = h.finalize()
         if let c = captionCache, c.key == key { return c.blocks }
-        let blocks = CaptionLayout.blocks(project) { media.transcript($0.id) }
+        let blocks = CaptionLayout.blocks(project) { media.transcript($0) }
         captionCache = (key, blocks)
         return blocks
     }
@@ -2388,8 +2429,8 @@ final class EditorModel: ObservableObject {
     /// Clips that will have captions once what's said in them has been heard.
     var captionsWaiting: Bool {
         project.captionedClips.contains { c in
-            guard let id = c.assetID, let url = media.soundURL(id) else { return false }
-            let state = Transcripts.shared.state(for: url)
+            guard let source = media.speechSource(for: c) else { return false }
+            let state = Transcripts.shared.state(for: source)
             return state == .waiting || state == .working
         }
     }
@@ -2407,7 +2448,7 @@ final class EditorModel: ObservableObject {
         let targets = project.unlocked(everything && !talking.isEmpty ? talking : project.captionTargets(picked))
         guard !targets.isEmpty else { return 0 }
         for c in project.clips where targets.contains(c.id) {
-            if let id = c.assetID, let url = media.soundURL(id) { Transcripts.shared.make(url, soon: true) }
+            if let source = media.speechSource(for: c) { Transcripts.shared.make(source, soon: true) }
         }
         mutate { $0.addCaptions(targets) }
         return targets.count
@@ -2459,8 +2500,7 @@ final class EditorModel: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             for c in clips {
-                guard let id = c.assetID, let url = self.media.soundURL(id) else { return }
-                guard let heard = await Transcripts.shared.ready(url) else { return }
+                guard let source = self.media.speechSource(for: c), let heard = await Transcripts.shared.ready(source) else { return }
                 let lo = c.sourceStart, hi = c.sourceStart + c.sourceLength
                 if heard.words.contains(where: { $0.end > lo && $0.start < hi }) { return }
             }
@@ -2469,6 +2509,7 @@ final class EditorModel: ObservableObject {
                 self.redoStack.removeAll()
                 self.redoKnown.removeAll()
             } else {
+                guard clips.allSatisfy({ self.project.clip($0.id) == $0 }) else { return }
                 self.mutate { $0.removeCaptions(ids) }
             }
             // (Not while the self-test runs, which would wait on it.)
@@ -2549,37 +2590,22 @@ final class EditorModel: ObservableObject {
     /// The picked video clip under the playhead, which Freeze Frame holds.
     private var freezeTarget: Clip? {
         let t = project.snapFrame(playhead)
-        return project.clips.first { selection.contains($0.id) && $0.kind == .video && !$0.isFreeze && !project.isLocked($0.trackID) && t >= $0.start && t < $0.end }
+        let ids = project.unlockedGroups(selection)
+        return project.clips.first { selection.contains($0.id) && $0.kind == .video && !$0.isFreeze && ids.contains($0.id) && t >= $0.start && t < $0.end }
     }
 
     func freezeFrame(seconds hold: Double = 2) {
         let t = project.snapFrame(playhead)
         guard let c = freezeTarget else { return }
-        var source = c.sourceTime(at: t)
-        if c.playsBackwards, let length = project.asset(c.assetID)?.duration { source = max(0, length - source - 0.001) }
-        var made: UUID?
-        mutate { p in
-            let group = p.linked([c.id])
-            _ = p.split(ids: group, at: t)
-            let tracks = Set(p.clips.filter { group.contains($0.id) }.map(\.trackID))
-            var shifting = Set(p.clips.filter { tracks.contains($0.trackID) && $0.start >= t - 1e-6 }.map(\.id))
-            shifting = p.unlocked(p.linked(shifting))
-            for i in p.clips.indices where shifting.contains(p.clips[i].id) { p.clips[i].start += hold }
-            var f = Clip(trackID: c.trackID, kind: .video, assetID: c.assetID, start: t, duration: hold, sourceStart: source)
-            f.freeze = true
-            f.grade = c.grade
-            f.transform = c.transform
-            p.clips.append(f)
-            p.resolveOverlaps(keeping: shifting.union([f.id]))
-            made = f.id
-        }
-        if let made { selection = [made] }
+        let id = UUID()
+        mutate { _ = $0.freezeFrame(c, at: t, duration: hold, id: id) }
+        if project.clip(id) != nil { selection = [id] }
     }
 
     // MARK: Reverse
 
     private var reverseTargets: [Clip] {
-        let ids = project.unlocked(project.linked(project.unlocked(selection)))
+        let ids = project.unlockedGroups(selection)
         return project.clips.filter { ids.contains($0.id) && $0.playsSource }
     }
 
@@ -2635,8 +2661,9 @@ final class EditorModel: ObservableObject {
             changes = [:]
         }
         let ids = Set(targets.map(\.id))
-        let audio = Set(targets.filter { $0.kind == .audio && !$0.isReversed }.compactMap(\.assetID))
-        for id in audio { media.prepareReversedAudio(id) }
+        for c in targets where c.kind == .audio && !c.isReversed {
+            if let id = c.assetID { media.prepareReversedAudio(id, trackID: c.sourceAudioTrackID) }
+        }
         mutate { p in
             for i in p.clips.indices {
                 let id = p.clips[i].id
@@ -2677,45 +2704,56 @@ final class EditorModel: ObservableObject {
 
     // MARK: Copy and paste properties
 
+    private struct CopiedSounds {
+        let clips: [Clip]
+
+        func settings(for target: Clip) -> Clip? {
+            guard clips.count > 1 else { return clips.first }
+            return clips.first {
+                $0.assetID == target.assetID && ($0.sourceAudioTrackID == target.sourceAudioTrackID
+                    || target.sourceAudio == nil && $0.sourceAudio?.isFirst == true)
+            }
+        }
+    }
+
     /// Copying properties, a grade or a single inspector section replaces the previous settings.
     /// Copying timeline clips has its own clipboard.
     private enum InspectorCopy {
-        case properties(picture: Clip?, sound: Clip?)
+        case properties(picture: Clip?, sounds: CopiedSounds)
         case section(SectionCopy)
     }
     @Published private var inspectorCopy: InspectorCopy?
 
     /// The picked clip to copy from: one clip (a video and its own sound count as one).
-    private var propertiesSource: (picture: Clip?, sound: Clip?)? {
+    private var propertiesSource: (picture: Clip?, sounds: CopiedSounds)? {
         let picked = project.clips.filter { selection.contains($0.id) }
-        guard Set(picked.map { $0.linkID ?? $0.id }).count == 1, let first = picked.first else { return nil }
+        guard Set(picked.map { $0.linkID ?? $0.id }).count == 1 else { return nil }
         let picture = picked.first { $0.kind != .audio }
-        let sound = picked.first { $0.kind == .audio } ?? (picture == nil ? first : nil)
-        return (picture, sound)
+        return (picture, CopiedSounds(clips: picked.filter { $0.kind == .audio }))
     }
 
     var canCopyProperties: Bool { propertiesSource != nil }
     var canPasteProperties: Bool {
-        guard case let .properties(picture, sound) = inspectorCopy else { return false }
-        return unlockedSelection.contains { $0.kind == .audio ? sound != nil : picture != nil }
+        guard case let .properties(picture, sounds) = inspectorCopy else { return false }
+        return unlockedSelection.contains { $0.kind == .audio ? sounds.settings(for: $0) != nil : picture != nil }
     }
 
     func copyProperties() {
         guard let s = propertiesSource else { return }
-        inspectorCopy = .properties(picture: s.picture, sound: s.sound)
+        inspectorCopy = .properties(picture: s.picture, sounds: s.sounds)
     }
 
     /// Everything about how a clip looks and sounds onto every picked clip it fits, as one undo step: Transform, Color,
     /// Hue/Saturation, Levels, Mask, Green Screen, fades and volume. Not speed (it would change lengths) or transitions.
     func pasteProperties() {
-        guard case let .properties(picture, sound) = inspectorCopy else { return }
+        guard case let .properties(picture, sounds) = inspectorCopy else { return }
         let ids = project.unlocked(selection)
         guard !ids.isEmpty else { return }
         mutate { p in
             for i in p.clips.indices where ids.contains(p.clips[i].id) {
                 var c = p.clips[i]
                 if c.kind == .audio {
-                    guard let s = sound else { continue }
+                    guard let s = sounds.settings(for: c) else { continue }
                     c.gainDB = s.gainDB
                     c.fadeIn = min(s.fadeIn, c.duration); c.fadeOut = min(s.fadeOut, c.duration)
                     c.fadeInCurve = s.fadeInCurve; c.fadeOutCurve = s.fadeOutCurve
@@ -2835,8 +2873,7 @@ final class EditorModel: ObservableObject {
     private struct SectionCopy {
         let section: ClipSection
         let source: Clip
-        /// Playback can include the volume of the video's linked sound.
-        var volume: Double?
+        var sounds = CopiedSounds(clips: [])
         /// Copy Grade in the Clip menu includes Hue/Saturation and Levels.
         /// Copying just the Grade section leaves those independent sections alone.
         var wholeGrade = false
@@ -2847,9 +2884,9 @@ final class EditorModel: ObservableObject {
         return copy
     }
 
-    func copySection(_ section: ClipSection, from source: Clip, sound: Clip? = nil) {
-        let volume = section == .playback ? (sound ?? (source.kind == .audio ? source : nil))?.gainDB : nil
-        inspectorCopy = .section(SectionCopy(section: section, source: source, volume: volume))
+    func copySection(_ section: ClipSection, from source: Clip, sounds: [Clip] = []) {
+        let audio = sounds.isEmpty && source.kind == .audio ? [source] : sounds
+        inspectorCopy = .section(SectionCopy(section: section, source: source, sounds: CopiedSounds(clips: audio)))
     }
 
     func hasSectionCopy(_ section: ClipSection) -> Bool { copiedSection?.section == section }
@@ -2881,15 +2918,13 @@ final class EditorModel: ObservableObject {
         guard !ids.isEmpty else { return }
         let source = copy.source
         if section == .playback {
-            let group = project.unlocked(project.linked(ids))
+            let group = project.unlockedGroups(ids)
             let sticky = self.sticky
             mutate { p in
                 // A ramp belongs to the source footage. Paste the steady speed as the Speed field does.
-                p.retime(ids: group, sticky: sticky) { $0.speed = source.speed; $0.ramp = nil }
-                if let volume = copy.volume {
-                    for i in p.clips.indices where ids.contains(p.clips[i].id) && p.clips[i].kind == .audio {
-                        p.clips[i].gainDB = volume
-                    }
+                guard p.retime(ids: group, sticky: sticky, { $0.speed = source.speed; $0.ramp = nil }) else { return }
+                for i in p.clips.indices where ids.contains(p.clips[i].id) && p.clips[i].kind == .audio {
+                    if let sound = copy.sounds.settings(for: p.clips[i]) { p.clips[i].gainDB = sound.gainDB }
                 }
             }
             return
@@ -2967,7 +3002,7 @@ final class EditorModel: ObservableObject {
     func pasteGrade() { pasteSection(.grade) }
 
     private var selectedForCopy: [Clip] {
-        let ids = project.unlocked(project.linked(selection))
+        let ids = project.unlockedGroups(selection)
         return project.clips.filter { ids.contains($0.id) }
     }
 
@@ -2987,14 +3022,12 @@ final class EditorModel: ObservableObject {
         deleteSelection()
     }
 
-    /// Pastes at the playhead, on the same tracks, over whatever is there (like Premiere), and moves
-    /// the playhead to the end of what was pasted.
     func paste() {
         let board = Self.clipboard
         guard !board.clips.isEmpty else { return }
         if board.source === self {
             let copies = placed(board.clips, at: playhead)
-            insert(copies)
+            guard insert(copies) else { return }
             if let end = copies.map(\.end).max() { seek(to: end) }
             return
         }
@@ -3025,14 +3058,7 @@ final class EditorModel: ObservableObject {
             return c
         }
         let copies = placed(clips, at: playhead)
-        let ids = Set(copies.map(\.id))
-        mutate { p in
-            p.assets.append(contentsOf: added)
-            p.clips.append(contentsOf: copies)
-            p.materializeTokens()
-            p.resolveOverlaps(keeping: ids)
-        }
-        selection = ids
+        guard insert(copies, adding: added) else { return }
         if let end = copies.map(\.end).max() { seek(to: end) }
         if !added.isEmpty {
             media.expect(added)
@@ -3182,7 +3208,7 @@ final class EditorModel: ObservableObject {
 
     /// The Playback section back as it was: 100% with no ramp, and these clips' volume at 0 dB.
     func resetPlayback(volume: Set<UUID>) {
-        let ids = project.linked(selection)
+        let ids = project.unlockedGroups(selection)
         let sticky = self.sticky
         mutate { p in
             p.retime(ids: ids, sticky: sticky) { c in
@@ -3194,7 +3220,7 @@ final class EditorModel: ObservableObject {
     }
 
     func setSpeed(_ speed: Double) {
-        let ids = project.linked(selection)
+        let ids = project.unlockedGroups(selection)
         let sticky = self.sticky
         mutate { $0.setSpeed(ids: ids, speed: speed, sticky: sticky) }
     }
@@ -3527,7 +3553,7 @@ final class EditorModel: ObservableObject {
     func reloadChangedMedia() {
         // Missing files put back while Editroom was in the background come back too.
         if project.assets.contains(where: { a in
-            media.looksOffline(a) && MediaStore.FileStamp(a.path).map { reopenTried[a.id] != $0 } == true
+            media.looksOffline(a) && MediaFileStamp(a.path).map { reopenTried[a.id] != $0 } == true
         }) {
             Task { await reopenReturned() }
         }
@@ -3548,14 +3574,14 @@ final class EditorModel: ObservableObject {
     }
 
     /// Missing items' files as they were when last tried, so an unreadable one isn't tried over and over.
-    private var reopenTried: [UUID: MediaStore.FileStamp] = [:]
+    private var reopenTried: [UUID: MediaFileStamp] = [:]
 
     /// Items whose files are back at the same place (put back after being deleted or moved away): opened
     /// again, and their clips show them. With ids (imported again), those that are missing or whose file
     /// isn't the one that was opened (deleted and put back while open); with nil, every missing one.
     func reopenReturned(_ ids: Set<UUID>? = nil) async {
         let back = Set(project.assets.filter { a in
-            guard (ids?.contains(a.id) ?? true), let stamp = MediaStore.FileStamp(a.path) else { return false }
+            guard (ids?.contains(a.id) ?? true), let stamp = MediaFileStamp(a.path) else { return false }
             guard media.isOffline(a) || (ids != nil && !media.changedOnDisk([a]).isEmpty) else { return false }
             // Looked for on its own (coming back to Editroom): a file that couldn't be opened isn't tried
             // again until it changes.

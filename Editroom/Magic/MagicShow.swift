@@ -134,17 +134,18 @@ final class MagicShow: NSObject {
 
     /// Plays some edits, one after another, with one agent's cursor. Calls `done` with where the
     /// cursor ended up. Waits for any other show to finish first.
-    static func perform(model: EditorModel, edits: [MagicEdit], as performer: Performer) async {
+    static func perform(model: EditorModel, base: Project, edits: [MagicEdit], as performer: Performer) async -> Bool {
         while current != nil || MagicState.shared.busy { try? await Task.sleep(nanoseconds: 50_000_000) }
+        guard model.project == base else { return false }
         guard !edits.isEmpty else {
             performer.done(performer.start)
-            return
+            return true
         }
         // No timeline on screen to show it on: just make the change.
         guard let canvas = TimelineCanvas.current, let window = canvas.window, window.isVisible else {
             model.mutate { p in for e in edits { e.apply(&p, 1) } }
             performer.done(performer.start)
-            return
+            return true
         }
         var tasks: [MagicTask] = []
         for (i, e) in edits.enumerated() { tasks.append(MagicTask(edit: e, after: i > 0 ? [i - 1] : [])) }
@@ -152,6 +153,7 @@ final class MagicShow: NSObject {
                              click: nil, performer: performer)
         current = show
         show.begin()
+        return true
     }
 
     /// What a new cut is, in terms of what they asked and in the app's own words (clips on the
@@ -329,6 +331,13 @@ final class MagicShow: NSObject {
                 if let done, plan == nil { done(said.isEmpty ? "Magic couldn't find anything to make a cut from." : said, false) } else { NSSound.beep() }
                 return
             }
+            guard let final = plan.localPreview(in: model.project) else {
+                state.busy = false
+                state.status = nil
+                MagicThinking.current?.end()
+                if let done { done(MagicPlan.recordingConflict, false) } else { NSSound.beep() }
+                return
+            }
             // Spawn from the click if it was quick; after a wait (or after the thinking show), from the button.
             let fromClick = CACurrentMediaTime() - started < 1.5 && MagicThinking.current == nil ? click : nil
             let launch = {
@@ -353,8 +362,6 @@ final class MagicShow: NSObject {
                 if watched < 2.4 { try? await Task.sleep(nanoseconds: UInt64((2.4 - watched) * 1e9)) }
                 // The timeline laid out for the finished cut first, so the sketch is where the clips will land.
                 Self.fit(model: model, plan: plan)
-                var final = plan.base
-                for task in plan.tasks { task.edit.apply(&final, 1) }
                 thinking.plan(final)
                 // Until the sketch is drawn, and a beat to take it in; then the swarm sets off as the
                 // thinking show fades around it.

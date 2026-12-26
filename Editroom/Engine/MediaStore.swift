@@ -4,15 +4,74 @@ import UniformTypeIdentifiers
 import ImageIO
 import Accelerate
 
+final class SourceAudioTrack: Identifiable {
+    typealias Rendered = (asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange)
+
+    let id: Int32
+    let track: AVAssetTrack
+    let range: CMTimeRange
+    let start: Double
+    let rate: Double
+    let channels: Int
+    let language: String?
+    let name: String?
+    fileprivate let cacheID: Int32?
+    let speechSource: Transcripts.Source
+    fileprivate var waveformJob: Task<Void, Never>?
+    fileprivate var waveform: Waveform?
+    fileprivate var reversedWaveform: Waveform?
+    fileprivate var reverseJob: Task<Void, Never>?
+    fileprivate var enhanceJob: Task<Void, Never>?
+    fileprivate var enhanceProgress: Double?
+    fileprivate(set) var reversedAudio: Rendered?
+    fileprivate(set) var enhancedAudio: [Rendered]?
+
+    init?(_ track: AVAssetTrack, url: URL, multiple: Bool) async {
+        guard let (decodable, range, scale) = try? await track.load(.isDecodable, .timeRange, .naturalTimeScale),
+              decodable, range.duration.seconds > 0, range.end.seconds.isFinite else { return nil }
+        self.track = track
+        self.range = range
+        id = track.trackID
+        cacheID = multiple ? id : nil
+        start = await Self.firstSegment(of: track, in: range).seconds
+        let key = ReverseAudio.cacheName(for: url, trackID: start > 0 ? id : cacheID)
+        speechSource = Transcripts.Source(url: url, trackID: id, cacheName: key)
+        let formats = try? await track.load(.formatDescriptions)
+        let format = formats?.first.flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }
+        rate = format?.mSampleRate ?? Double(scale)
+        channels = Int(format?.mChannelsPerFrame ?? 0)
+        let codes = try? await track.load(.extendedLanguageTag, .languageCode)
+        let code = codes?.0 ?? codes?.1
+        language = code == "und" ? nil : code
+        let metadata = try? await track.load(.metadata)
+        let title = metadata?.first { $0.commonKey == .commonKeyTitle }
+        name = try? await title?.load(.stringValue)
+    }
+
+    /// The track's time range can include an empty edit before its first sample.
+    fileprivate static func firstSegment(of track: AVAssetTrack, in range: CMTimeRange) async -> CMTime {
+        let segments = try? await track.load(.segments)
+        return segments?.first { !$0.isEmpty }?.timeMapping.target.start ?? range.start
+    }
+}
+
 /// Loaded AVFoundation objects for one imported file.
 final class MediaRuntime: @unchecked Sendable {
     let asset: AVURLAsset
     var videoTrack: AVAssetTrack?
-    var audioTrack: AVAssetTrack?
     var videoRange = CMTimeRange.zero
-    var audioRange = CMTimeRange.zero
-    /// The sound's sample rate (0 unknown), for playing it back without resampling.
-    var audioRate = 0.0
+    var audioSources: [SourceAudioTrack] = []
+    var audioTrack: AVAssetTrack? { audioSources.first?.track }
+
+    func audioSource(_ id: Int32?) -> SourceAudioTrack? {
+        guard let id else { return audioSources.first }
+        return audioSources.first { $0.id == id }
+    }
+
+    func reverseURL(for source: SourceAudioTrack) -> URL {
+        ReverseAudio.cacheURL(for: asset.url, trackID: source.cacheID)
+    }
+
     var orientation = CGImagePropertyOrientation.up
     var naturalSize = CGSize.zero
     /// How the picture is encoded: standard, HDR or Log.
@@ -21,10 +80,6 @@ final class MediaRuntime: @unchecked Sendable {
     func color(for clip: Clip) -> SourceColor { sourceColor.isLog && clip.grade?.keepsLog == true ? .standard : sourceColor }
     /// Transparent footage must keep its alpha and the video layers underneath it.
     var hasAlpha = false
-    /// The file's sound played backwards, once it's been made.
-    var reversedAudio: (asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange)?
-    /// Its sound split for Voice Isolation (the voice, everything else), once it's been made.
-    var enhancedAudio: [(asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange)]?
     /// Frames for playing the picture backwards.
     lazy var reverseFrames: ReverseFrames? = videoTrack.map {
         ReverseFrames(asset: asset, track: $0, naturalSize: naturalSize, tenBit: !sourceColor.isStandard,
@@ -76,6 +131,15 @@ struct Waveform {
     /// Average loudness (RMS) of each stretch, for drawing: shows the shape of dense music
     /// better than the very top of each peak.
     let rms: [Float]
+
+    func reversed(duration: Double) -> Waveform {
+        let count = Int((duration * peaksPerSecond).rounded())
+        func mirror(_ values: [Float]) -> [Float] {
+            Array(repeating: 0, count: max(0, count - values.count)) + values.prefix(count).reversed()
+        }
+        return Waveform(peaksPerSecond: peaksPerSecond, peaks: mirror(peaks), left: mirror(left),
+                        right: mirror(right), rms: mirror(rms))
+    }
 }
 
 struct ThumbKey: Hashable {
@@ -88,18 +152,12 @@ struct ThumbKey: Hashable {
 final class MediaStore: ObservableObject {
     private(set) var runtimes: [UUID: MediaRuntime] = [:]
     @Published private(set) var posters: [UUID: NSImage] = [:]
-    private(set) var waveforms: [UUID: Waveform] = [:]
     private var thumbs: [ThumbKey: CGImage] = [:]
     private var pendingThumbs = Set<ThumbKey>()
     private var stills: [UUID: CGImage] = [:]
-    private var waveformJobs = Set<UUID>()
-    private var reversedWaveforms: [UUID: Waveform] = [:]
-    private var reverseJobs: [UUID: Task<Void, Never>] = [:]
-    private var enhanceJobs: [UUID: Task<Void, Never>] = [:]
-    /// Files whose sound is being split for Voice Isolation, and how far along (0...1).
-    @Published private(set) var enhanceProgress: [UUID: Double] = [:]
     /// Called when a file's enhanced sound is ready, so the timeline can be rebuilt with it.
     var onEnhanceReady: (() -> Void)?
+    var onWaveformReady: ((UUID) -> Void)?
     /// Timestamped frames shared by the media viewer and timeline.
     let scrubCache = ScrubCache()
     /// Called when a file's reversed sound is ready, so the timeline can be rebuilt with it.
@@ -197,13 +255,14 @@ final class MediaStore: ObservableObject {
                 group.addTask {
                     var asset = a
                     var converted: String?
-                    var stale = false
                     if let playable = asset.playablePath, FileManager.default.fileExists(atPath: asset.path) {
-                        stale = FileManager.default.fileExists(atPath: playable) ? !(await FFmpeg.soundPlays(URL(fileURLWithPath: playable))) : true
-                    }
-                    if stale, let again = await FFmpeg.makePlayable(URL(fileURLWithPath: asset.path)) {
-                        asset.playablePath = again.path
-                        converted = again.path
+                        let original = URL(fileURLWithPath: asset.path)
+                        let current = playable == FFmpeg.cacheURL(for: original).path
+                        let valid = current ? await FFmpeg.soundPlays(asset.url) : false
+                        if !valid, let again = await FFmpeg.makePlayable(original) {
+                            asset.playablePath = again.path
+                            converted = again.path
+                        }
                     }
                     guard FileManager.default.fileExists(atPath: asset.url.path),
                           let (rt, _) = await Self.probe(asset.url) else { return (asset, nil, converted) }
@@ -235,29 +294,14 @@ final class MediaStore: ObservableObject {
 
     // MARK: Files changed on disk
 
-    /// A file as it was when it was opened: its size and when it was last changed.
-    struct FileStamp: Equatable {
-        let size: Int
-        let date: Date
-        /// The file's identity on its disk: a file replaced by another of the same name (a rotated copy, say, that
-        /// kept its size and date) is a different file.
-        let number: Int
-        init?(_ path: String) {
-            guard let a = try? FileManager.default.attributesOfItem(atPath: path),
-                  let date = a[.modificationDate] as? Date else { return nil }
-            size = (a[.size] as? NSNumber)?.intValue ?? 0
-            self.date = date
-            number = (a[.systemFileNumber] as? NSNumber)?.intValue ?? 0
-        }
-    }
-    private var stamps: [UUID: FileStamp] = [:]
+    private(set) var stamps: [UUID: MediaFileStamp] = [:]
 
     /// Items whose file is different now from when it was opened (saved over, re-exported), with how
     /// it is now. A file that's gone is offline instead, not changed.
-    func changedOnDisk(_ assets: [MediaAsset]) -> [UUID: FileStamp] {
-        var changed: [UUID: FileStamp] = [:]
+    func changedOnDisk(_ assets: [MediaAsset]) -> [UUID: MediaFileStamp] {
+        var changed: [UUID: MediaFileStamp] = [:]
         for a in assets {
-            guard let was = stamps[a.id], let now = FileStamp(a.path), now != was else { continue }
+            guard let was = stamps[a.id], let now = MediaFileStamp(a.path), now != was else { continue }
             changed[a.id] = now
         }
         return changed
@@ -273,11 +317,6 @@ final class MediaStore: ObservableObject {
             Transcripts.shared.forget(url)
             AnalysisWarmer.shared.forget(url)
         }
-        reverseJobs[asset.id]?.cancel()
-        reverseJobs[asset.id] = nil
-        enhanceJobs[asset.id]?.cancel()
-        enhanceJobs[asset.id] = nil
-        enhanceProgress[asset.id] = nil
         // A converted copy is made again from the new original (named for it, so it's a new copy).
         guard let fresh = await importFile(original, replacing: asset) else { return nil }
         notifyVisual()
@@ -287,28 +326,60 @@ final class MediaStore: ObservableObject {
     /// What a library item shows ("pool", "beach"), once it's been seen.
     func sceneTags(_ id: UUID) -> SceneTags? { tagURLs[id].flatMap { SceneTagStore.shared.tags(for: $0) } }
 
-    /// The file a library item's sound is read from (its converted copy, if it has one).
-    func soundURL(_ id: UUID) -> URL? { runtimes[id]?.audioTrack != nil ? runtimes[id]?.asset.url : nil }
+    func speechSource(_ id: UUID?, trackID: Int32? = nil) -> Transcripts.Source? {
+        guard let id else { return nil }
+        return runtimes[id]?.audioSource(trackID)?.speechSource
+    }
+
+    func speechSource(for clip: Clip) -> Transcripts.Source? {
+        audioSource(for: clip)?.speechSource
+    }
+
+    func transcript(_ clip: Clip) -> Transcript? {
+        speechSource(for: clip).flatMap { Transcripts.shared.transcript(for: $0) }
+    }
+
+    func audioSource(for clip: Clip) -> SourceAudioTrack? {
+        guard let id = clip.assetID else { return nil }
+        if let choice = clip.sourceAudio, stamps[id] != choice.file { return nil }
+        return runtimes[id]?.audioSource(clip.sourceAudioTrackID)
+    }
+
+    func audioSourceIndex(for clip: Clip) -> Int? {
+        guard let id = clip.assetID, let source = audioSource(for: clip) else { return nil }
+        return runtimes[id]?.audioSources.firstIndex { $0 === source }
+    }
+
+    func hashAudio(_ clip: Clip, into h: inout Hasher) {
+        var clip = clip
+        clip.eq = nil
+        h.combine(clip)
+        guard let source = audioSource(for: clip) else { return }
+        h.combine(ObjectIdentifier(source))
+        if clip.playsBackwards { h.combine(source.reversedAudio != nil) }
+        if clip.voiceIsolation?.on == true { h.combine(source.enhancedAudio != nil) }
+    }
 
     /// What's said in a library item, if it's been heard yet.
-    func transcript(_ id: UUID) -> Transcript? { soundURL(id).flatMap { Transcripts.shared.transcript(for: $0) } }
+    func transcript(_ id: UUID) -> Transcript? { speechSource(id).flatMap { Transcripts.shared.transcript(for: $0) } }
 
     func forget(_ id: UUID) {
+        for source in runtimes[id]?.audioSources ?? [] {
+            source.reverseJob?.cancel()
+            source.enhanceJob?.cancel()
+        }
         runtimes[id] = nil
         posters[id] = nil
-        waveforms[id] = nil
-        reversedWaveforms[id] = nil
         stills[id] = nil
         thumbs = thumbs.filter { $0.key.asset != id }
         pendingThumbs = pendingThumbs.filter { $0.asset != id }
-        waveformJobs.remove(id)
         stamps[id] = nil
         scrubCache.forget(id)
     }
 
     private func adopt(_ rt: MediaRuntime, for asset: MediaAsset) {
         runtimes[asset.id] = rt
-        stamps[asset.id] = FileStamp(asset.path)
+        stamps[asset.id] = MediaFileStamp(asset.path)
         if rt.videoTrack != nil {
             // Within a quarter second of each tile's time: with no tolerance AVFoundation hands back the
             // nearest keyframe, and in a file with few of them every tile showed the same picture.
@@ -326,12 +397,12 @@ final class MediaStore: ObservableObject {
                 AnalysisWarmer.shared.warm(asset.url, kind: asset.kind, song: false)
             }
         }
-        if rt.audioTrack != nil {
-            makeWaveform(asset.id, rt)
+        if let source = rt.audioSources.first {
+            makeWaveform(asset.id, rt, source)
             // A song (sound only, 8 seconds or more): its tempo and beats, ready for Magic.
             if rt.videoTrack == nil, asset.duration >= 8 { AnalysisWarmer.shared.warm(asset.url, kind: asset.kind, song: true) }
             // What's said in it, for Magic and Media search: made once, in the background.
-            later { Transcripts.shared.make(rt.asset.url) }
+            if let source = speechSource(asset.id) { later { Transcripts.shared.make(source) } }
         }
     }
 
@@ -349,6 +420,7 @@ final class MediaStore: ObservableObject {
         guard let (tracks, playable) = try? await asset.load(.tracks, .isPlayable), playable else { return nil }
         let rt = MediaRuntime(asset: asset)
         var info = ProbeInfo()
+        let multiple = tracks.filter { $0.mediaType == .audio }.count > 1
         for t in tracks {
             if t.mediaType == .video, rt.videoTrack == nil {
                 guard let (decodable, size, tf, rate, range) = try? await t.load(.isDecodable, .naturalSize, .preferredTransform, .nominalFrameRate, .timeRange),
@@ -363,19 +435,14 @@ final class MediaStore: ObservableObject {
                 rt.orientation = orientation(for: tf)
                 rt.sourceColor = SourceColor.of(t)
                 rt.hasAlpha = t.hasMediaCharacteristic(.containsAlphaChannel)
-            } else if t.mediaType == .audio, rt.audioTrack == nil {
-                guard let (decodable, range, scale) = try? await t.load(.isDecodable, .timeRange, .naturalTimeScale),
-                      decodable, range.duration.seconds > 0 else { continue }
-                rt.audioTrack = t
-                rt.audioRange = range
-                rt.audioRate = Double(scale)
+            } else if t.mediaType == .audio, let source = await SourceAudioTrack(t, url: url, multiple: multiple) {
+                rt.audioSources.append(source)
             }
         }
         guard rt.videoTrack != nil || rt.audioTrack != nil else { return nil }
         // A file whose video stream can't be decoded should go through conversion rather than import as audio.
         if rt.videoTrack == nil, tracks.contains(where: { $0.mediaType == .video }) { return nil }
-        info.duration = max(rt.videoRange.end.seconds, rt.audioRange.end.seconds)
-        if rt.videoTrack != nil { info.duration = rt.videoRange.end.seconds }
+        info.duration = rt.videoTrack != nil ? rt.videoRange.end.seconds : (rt.audioSources.first?.range.end.seconds ?? 0)
         guard info.duration.isFinite, info.duration > 0 else { return nil }
         return (rt, info)
     }
@@ -411,7 +478,7 @@ final class MediaStore: ObservableObject {
     private func loadStill(_ asset: MediaAsset) {
         let url = asset.url
         let id = asset.id
-        stamps[id] = FileStamp(asset.path)
+        stamps[id] = MediaFileStamp(asset.path)
         tagURLs[id] = url
         SceneTagStore.shared.make(url, isVideo: false, duration: 0)
         AnalysisWarmer.shared.warm(url, kind: .image, song: false)
@@ -492,20 +559,12 @@ final class MediaStore: ObservableObject {
 
     // MARK: Reversed sound
 
-    /// A file's reversed sound, if it's ready. If it isn't, it starts being made (`onReverseReady`
-    /// says when it's done).
-    func reversedAudio(_ id: UUID) -> (asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange)? {
-        if let r = runtimes[id]?.reversedAudio { return r }
-        _ = prepareReversedAudio(id)
-        return nil
-    }
-
     @discardableResult
-    func prepareReversedAudio(_ id: UUID) -> Task<Void, Never>? {
-        guard let rt = runtimes[id], rt.reversedAudio == nil, let track = rt.audioTrack else { return nil }
-        if let job = reverseJobs[id] { return job }
-        let asset = rt.asset
-        let out = ReverseAudio.cacheURL(for: asset.url)
+    func prepareReversedAudio(_ id: UUID, trackID: Int32? = nil) -> Task<Void, Never>? {
+        guard let rt = runtimes[id], let source = rt.audioSource(trackID), source.reversedAudio == nil else { return nil }
+        if let job = source.reverseJob { return job }
+        let asset = rt.asset, track = source.track
+        let out = rt.reverseURL(for: source)
         let job = Task { [weak self] in
             let ready: Bool = await Task.detached(priority: .userInitiated) {
                 if FileManager.default.fileExists(atPath: out.path) { return true }
@@ -514,34 +573,31 @@ final class MediaStore: ObservableObject {
             let file = AVURLAsset(url: out, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             var loaded: (AVAssetTrack, CMTimeRange)?
             if ready, let t = try? await file.loadTracks(withMediaType: .audio).first, let r = try? await t.load(.timeRange) { loaded = (t, r) }
-            guard let self else { return }
-            self.reverseJobs[id] = nil
-            if let (t, r) = loaded, let rt = self.runtimes[id] {
-                rt.reversedAudio = (file, t, r)
+            guard let self, self.runtimes[id] === rt else { return }
+            source.reverseJob = nil
+            if let (t, r) = loaded {
+                source.reversedAudio = (file, t, r)
                 self.onReverseReady?()
             }
         }
-        reverseJobs[id] = job
+        source.reverseJob = job
         return job
     }
 
     // MARK: Enhanced sound
 
-    /// A file's sound split for Voice Isolation (the voice, everything else), if it's ready. If it isn't, it starts being
-    /// made (`enhanceProgress` shows how far, `onEnhanceReady` says when it's done).
-    func enhancedAudio(_ id: UUID) -> [(asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange)]? {
-        if let e = runtimes[id]?.enhancedAudio { return e }
-        _ = prepareEnhancedAudio(id)
-        return nil
-    }
+    func enhanceProgress(for clip: Clip) -> Double? { audioSource(for: clip)?.enhanceProgress }
 
     @discardableResult
-    func prepareEnhancedAudio(_ id: UUID) -> Task<Void, Never>? {
-        guard let rt = runtimes[id], rt.enhancedAudio == nil, let track = rt.audioTrack else { return nil }
-        if let job = enhanceJobs[id] { return job }
-        let asset = rt.asset
-        let stems = AudioEnhancer.stems(for: asset.url)
-        if !AudioEnhancer.ready(stems) { enhanceProgress[id] = 0 }
+    func prepareEnhancedAudio(_ id: UUID, trackID: Int32? = nil) -> Task<Void, Never>? {
+        guard let rt = runtimes[id], let source = rt.audioSource(trackID), source.enhancedAudio == nil else { return nil }
+        if let job = source.enhanceJob { return job }
+        let asset = rt.asset, track = source.track
+        let stems = AudioEnhancer.stems(for: asset.url, trackID: source.cacheID)
+        if !AudioEnhancer.ready(stems) {
+            objectWillChange.send()
+            source.enhanceProgress = 0
+        }
         let job = Task { [weak self] in
             let ready: Bool = await Task.detached(priority: .userInitiated) {
                 if AudioEnhancer.ready(stems) { return true }
@@ -550,86 +606,89 @@ final class MediaStore: ObservableObject {
                     try AudioEnhancer.render(asset: asset, track: track, to: stems) { p in
                         guard p - last >= 0.01 || p >= 1 else { return }
                         last = p
-                        Task { @MainActor [weak self] in if self?.enhanceProgress[id] != nil { self?.enhanceProgress[id] = p } }
+                        Task { @MainActor [weak self] in
+                            guard source.enhanceProgress != nil else { return }
+                            self?.objectWillChange.send()
+                            source.enhanceProgress = p
+                        }
                     }
                     return true
                 } catch { return false }
             }.value
             // Each file kept with its track: a track whose file has been let go can't be read.
-            var loaded: [(AVURLAsset, AVAssetTrack, CMTimeRange)] = []
+            var loaded: [SourceAudioTrack.Rendered] = []
             if ready {
                 for url in [stems.voice, stems.rest] {
                     let file = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
                     if let t = try? await file.loadTracks(withMediaType: .audio).first, let r = try? await t.load(.timeRange) { loaded.append((file, t, r)) }
                 }
             }
-            guard let self else { return }
-            self.enhanceJobs[id] = nil
-            self.enhanceProgress[id] = nil
-            if loaded.count == 2, let rt = self.runtimes[id] {
-                rt.enhancedAudio = loaded.map { (asset: $0.0, track: $0.1, range: $0.2) }
+            guard let self, self.runtimes[id] === rt else { return }
+            self.objectWillChange.send()
+            source.enhanceJob = nil
+            source.enhanceProgress = nil
+            if loaded.count == 2 {
+                source.enhancedAudio = loaded
                 self.onEnhanceReady?()
             }
         }
-        enhanceJobs[id] = job
+        source.enhanceJob = job
         return job
     }
 
-    /// Waits until every enhanced clip's sound is ready (before exporting).
-    func prepareEnhancedAudio(for project: Project) async {
-        let ids = Set(project.clips.filter { $0.kind == .audio && $0.voiceIsolation?.on == true }.compactMap(\.assetID))
-        for id in ids { await prepareEnhancedAudio(id)?.value }
-    }
-
-    func needsEnhancedAudio(_ project: Project) -> Bool {
-        project.clips.contains { c in
-            guard c.kind == .audio, c.voiceIsolation?.on == true, let id = c.assetID, let rt = runtimes[id] else { return false }
-            return rt.audioTrack != nil && rt.enhancedAudio == nil
+    func pendingAudio(_ project: Project) -> [@MainActor () async -> Void] {
+        var jobs: [@MainActor () async -> Void] = []
+        let controls = project.duckingSources
+        for c in project.audibleAudioClips {
+            guard let id = c.assetID, let source = audioSource(for: c) else { continue }
+            if controls.contains(c.trackID), source.waveform == nil {
+                jobs.append { [self] in
+                    _ = waveform(c)
+                    await source.waveformJob?.value
+                }
+            }
+            if c.playsBackwards {
+                if source.reversedAudio == nil {
+                    jobs.append { [self] in await prepareReversedAudio(id, trackID: source.id)?.value }
+                }
+            } else if c.voiceIsolation?.on == true, source.enhancedAudio == nil {
+                jobs.append { [self] in await prepareEnhancedAudio(id, trackID: source.id)?.value }
+            }
         }
-    }
-
-    /// Waits until every reversed clip's sound is ready (before exporting).
-    func prepareReversedAudio(for project: Project) async {
-        let ids = Set(project.clips.filter { $0.kind == .audio && $0.playsBackwards }.compactMap(\.assetID))
-        for id in ids { await prepareReversedAudio(id)?.value }
-    }
-
-    func needsReversedAudio(_ project: Project) -> Bool {
-        project.clips.contains { c in
-            guard c.kind == .audio, c.playsBackwards, let id = c.assetID, let rt = runtimes[id] else { return false }
-            return rt.audioTrack != nil && rt.reversedAudio == nil
-        }
+        return jobs
     }
 
     // MARK: Waveforms
 
     /// The waveform the way a clip plays it: mirrored for a reversed clip.
     func waveform(_ c: Clip) -> Waveform? {
-        guard let id = c.assetID, let wf = waveforms[id] else { return nil }
+        guard let id = c.assetID, let rt = runtimes[id], let source = audioSource(for: c) else { return nil }
+        guard let wf = source.waveform else {
+            makeWaveform(id, rt, source)
+            return nil
+        }
         guard c.playsBackwards else { return wf }
-        if let r = reversedWaveforms[id] { return r }
-        let r = Waveform(peaksPerSecond: wf.peaksPerSecond, peaks: wf.peaks.reversed(), left: wf.left.reversed(), right: wf.right.reversed(), rms: wf.rms.reversed())
-        reversedWaveforms[id] = r
+        if let r = source.reversedWaveform { return r }
+        let r = wf.reversed(duration: rt.videoTrack != nil ? rt.videoRange.end.seconds : source.range.end.seconds)
+        source.reversedWaveform = r
         return r
     }
 
-    private func makeWaveform(_ id: UUID, _ rt: MediaRuntime) {
-        guard let track = rt.audioTrack, !waveformJobs.contains(id) else { return }
-        waveformJobs.insert(id)
-        let asset = rt.asset
-        Task.detached(priority: .userInitiated) {
-            // Made once per file and kept on disk, so reopening a project shows waveforms at once.
-            let cache = WaveformReader.cacheURL(for: asset.url)
+    private func makeWaveform(_ id: UUID, _ rt: MediaRuntime, _ source: SourceAudioTrack) {
+        guard source.waveformJob == nil else { return }
+        let asset = rt.asset, track = source.track
+        let cache = WaveformReader.cacheURL(for: asset.url, trackID: source.cacheID)
+        source.waveformJob = Task.detached(priority: .userInitiated) {
             var wf = WaveformReader.load(cache)
             if wf == nil {
                 wf = await BlockingWork.run { WaveformReader.read(asset: asset, track: track) }
                 if let wf { WaveformReader.save(wf, to: cache) }
             }
-            await MainActor.run { [weak self] in
+            await MainActor.run { [weak self, wf] in
                 // (Not from a file that has since been opened again.)
                 guard let self, self.runtimes[id] === rt else { return }
-                self.waveformJobs.remove(id)
-                if let wf { self.waveforms[id] = wf; self.reversedWaveforms[id] = nil }
+                source.waveform = wf
+                if wf != nil { self.onWaveformReady?(id) }
                 self.notifyVisual()
             }
         }
@@ -646,14 +705,14 @@ enum WaveformReader {
         return dir
     }
 
-    static func cacheURL(for source: URL) -> URL {
-        folder.appendingPathComponent(ReverseAudio.cacheName(for: source) + ".wave")
+    static func cacheURL(for source: URL, trackID: Int32? = nil) -> URL {
+        folder.appendingPathComponent(ReverseAudio.cacheName(for: source, trackID: trackID) + ".wave")
     }
 
     // MARK: Cache file: "ERWF", version, peaks per second, count, then peaks, left, right, rms as Float32.
 
     private static let magic: UInt32 = 0x4657_5245 // "ERWF"
-    private static let version: UInt32 = 1
+    private static let version: UInt32 = 2
 
     static func save(_ wf: Waveform, to url: URL) {
         var d = Data()
@@ -721,6 +780,13 @@ enum WaveformReader {
             let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
             let frames = count / channels
             guard frames > 0 else { continue }
+            if peaks.isEmpty, fill == 0 {
+                let start = sample.presentationTimeStamp.seconds
+                if start.isFinite, start > 0 {
+                    let silence = [Float](repeating: 0, count: Int((start * peaksPerSecond).rounded()))
+                    peaks = silence; left = silence; right = silence; rms = silence
+                }
+            }
             if samples.count < count { samples = [Float](repeating: 0, count: count) }
             if loudest.count < frames { loudest = [Float](repeating: 0, count: frames) }
             samples.withUnsafeMutableBytes { raw in
@@ -783,58 +849,66 @@ enum FFmpeg {
         return dir
     }
 
+    static func cacheURL(for url: URL) -> URL {
+        cacheDir.appendingPathComponent(ReverseAudio.cacheName(for: url) + "-tracks.mov")
+    }
+
     /// Rewraps (or, failing that, transcodes) a file into something AVFoundation decodes.
     static func makePlayable(_ url: URL) async -> URL? {
         guard let bin = binary else { return nil }
         if CommandLine.arguments.contains("--import-test") {
             FileHandle.standardError.write("IMPORT converting with \(bin)\n".data(using: .utf8)!)
         }
-        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
-        let stamp = "\(url.path)|\(attrs?[.size] ?? 0)|\(attrs?[.modificationDate] ?? Date.distantPast)|\(attrs?[.systemFileNumber] ?? 0)"
-        // A hash that is the same on every launch, so re-converting a file reuses its copy's name.
-        var hash: UInt64 = 0xcbf29ce484222325
-        for byte in stamp.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
-        let base = url.deletingPathExtension().lastPathComponent + "-" + String(hash, radix: 36)
-        let out = cacheDir.appendingPathComponent(base + ".mov")
-
-        // 1. Stream copy into a QuickTime container (instant for H.264/HEVC/AAC inside MKV etc). Some sound copies in
-        // but macOS can't play it (DTS, Vorbis): the picture is copied and the sound made AAC instead.
-        for tag in [["-tag:v", "hvc1"], []] {
-            guard await run(bin, ["-y", "-i", url.path, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy"] + tag + [out.path]),
-                  await MediaStore.probe(out) != nil else { continue }
-            if await soundPlays(out) { return out }
-            if await run(bin, ["-y", "-i", url.path, "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy"] + tag
-                                + ["-c:a", "aac", "-b:a", "256k", out.path]),
-               await MediaStore.probe(out) != nil, await soundPlays(out) { return out }
-            // Sound neither macOS nor Editroom's ffmpeg can read: the picture, as copied, rather than nothing.
-            if await run(bin, ["-y", "-i", url.path, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy"] + tag + [out.path]),
-               await MediaStore.probe(out) != nil { return out }
-            break
+        let out = cacheURL(for: url)
+        if FileManager.default.fileExists(atPath: out.path), await MediaStore.probe(out) != nil, await soundPlays(out) { return out }
+        let tmp = cacheDir.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let input = ["-y", "-i", url.path, "-map", "0:v:0?"]
+        let aac = ["-c:a", "aac", "-b:a", "256k"]
+        let tags = [["-tag:v", "hvc1"], []]
+        let copy = tags.map { ["-c", "copy"] + $0 }
+        let convertSound = tags.map { ["-c:v", "copy"] + $0 + aac }
+        let transcode = ["-c:v", "h264_videotoolbox", "-q:v", "70", "-pix_fmt", "yuv420p"] + aac
+        var attempts: [[String]] = []
+        for audio in ["0:a?", "0:a:0?"] {
+            attempts += (copy + convertSound + [transcode]).map { ["-map", audio] + $0 }
         }
-        // 2. Full transcode with the hardware encoder.
-        if await run(bin, ["-y", "-i", url.path, "-map", "0:v:0?", "-map", "0:a:0?",
-                           "-c:v", "h264_videotoolbox", "-q:v", "70", "-pix_fmt", "yuv420p",
-                           "-c:a", "aac", "-b:a", "256k", out.path]),
-           await MediaStore.probe(out) != nil { return out }
-        try? FileManager.default.removeItem(at: out)
+        attempts += copy.map { ["-an"] + $0 }
+        for option in attempts {
+            guard await run(bin, input + option + [tmp.path]), await MediaStore.probe(tmp) != nil,
+                  await soundPlays(tmp) else { continue }
+            do {
+                if FileManager.default.fileExists(atPath: out.path) {
+                    _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp)
+                } else {
+                    try FileManager.default.moveItem(at: tmp, to: out)
+                }
+                return out
+            } catch { return nil }
+        }
         return nil
     }
 
     /// Whether macOS can decode the file's sound (true when it has none).
     static func soundPlays(_ url: URL) async -> Bool {
         let asset = AVURLAsset(url: url)
-        guard let track = try? await asset.loadTracks(withMediaType: .audio).first else { return true }
-        guard let reader = try? AVAssetReader(asset: asset) else { return false }
-        let out = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
-        guard reader.canAdd(out) else { return false }
-        reader.add(out)
-        reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 600))
-        guard reader.startReading() else { return false }
-        defer { reader.cancelReading() }
-        return out.copyNextSampleBuffer() != nil && reader.status != .failed
+        guard let tracks = try? await asset.loadTracks(withMediaType: .audio) else { return false }
+        for track in tracks {
+            guard let (decodable, range) = try? await track.load(.isDecodable, .timeRange), decodable,
+                  let reader = try? AVAssetReader(asset: asset) else { return false }
+            let out = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+            guard reader.canAdd(out) else { return false }
+            reader.add(out)
+            let start = await SourceAudioTrack.firstSegment(of: track, in: range)
+            reader.timeRange = CMTimeRange(start: start, duration: CMTime(seconds: 1, preferredTimescale: 600))
+            guard reader.startReading() else { return false }
+            defer { reader.cancelReading() }
+            guard out.copyNextSampleBuffer() != nil, reader.status != .failed else { return false }
+        }
+        return true
     }
 
-    private static func run(_ bin: String, _ args: [String]) async -> Bool {
+    static func run(_ bin: String, _ args: [String]) async -> Bool {
         await withCheckedContinuation { cont in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: bin)

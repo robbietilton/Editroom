@@ -117,6 +117,10 @@ final class Exporter: ObservableObject {
         progress = 0
         reached = nil
         if settings.format == .fcpxml {
+            if project.clips.contains(where: { $0.kind == .audio && $0.sourceAudioTrackID != nil }) {
+                state = .failed("FCPXML can't keep your source audio track selections. Export video or audio instead.")
+                return
+            }
             state = .running
             do {
                 let title = url.deletingPathExtension().lastPathComponent
@@ -128,20 +132,23 @@ final class Exporter: ObservableObject {
             }
             return
         }
-        if media.needsReversedAudio(project) || media.needsEnhancedAudio(project) {
-            // Reversed or enhanced clips' sound is still being made: wait for it first.
+        let wantsAudio = settings.format == .wav || settings.includeAudio
+        let waiting = wantsAudio ? media.pendingAudio(project) : []
+        if !waiting.isEmpty {
             state = .running
             measuringCancelled = false
             Task {
-                await media.prepareReversedAudio(for: project)
-                await media.prepareEnhancedAudio(for: project)
+                for prepare in waiting { await prepare() }
                 guard !measuringCancelled else { state = .idle; return }
+                guard media.pendingAudio(project).isEmpty else {
+                    state = .failed("Couldn't prepare reversed sound, Voice Isolation or ducking on the audible tracks.")
+                    return
+                }
                 state = .idle
-                start(project: project, media: media, settings: settings, url: url)
+                start(project: whole, media: media, settings: settings, url: url)
             }
             return
         }
-        let wantsAudio = settings.format == .wav || settings.includeAudio
         if let target = settings.loudness, wantsAudio,
            let mix = CompositionBuilder.build(project: project, media: media, renderSize: CGSize(width: 16, height: 16),
                                               includeVideo: false, includeAudio: true), mix.hasAudio {
@@ -192,6 +199,14 @@ final class Exporter: ObservableObject {
     private func begin(project: Project, media: MediaStore, settings: ExportSettings, url: URL, gain: Double = 0, limit: Double? = nil, measure: Bool = false) {
         progress = 0
         let wav = settings.format == .wav
+        if wav || settings.includeAudio {
+            for clip in project.audibleAudioClips {
+                guard let track = clip.sourceAudioTrackID, media.audioSource(for: clip) == nil else { continue }
+                let name = project.asset(clip.assetID)?.name ?? "missing media"
+                state = .failed("Source audio track \(track) is unavailable in \(name). Choose a recording or mute the track.")
+                return
+            }
+        }
         let size = settings.renderSize(for: project)
         guard let built = CompositionBuilder.build(project: project, media: media, renderSize: size,
                                                    includeVideo: !wav, includeAudio: wav || settings.includeAudio,

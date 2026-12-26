@@ -36,6 +36,7 @@ Download the latest release from [GitHub Releases](https://github.com/robbietilt
 - Fade picture and sound in and out, with a choice of curves
 
 ### Audio
+- Choose a recording in the Inspector under **Playback › Source audio**, or mix several on separate linked tracks. Videos use the first playable recording by default.
 - Cut to the beat: cuts land on the beat of your music automatically
 - Solo, mute and set levels per track, with meters and waveforms
 - Even out audio levels across clips
@@ -61,6 +62,7 @@ Mention a clip with `@` or point at the playhead with `@playhead`. Every Magic e
 
 ### Works with AI agents
 - Claude and ChatGPT can edit an open project directly over MCP, with their own cursor on the timeline. Connect them in Settings › Magic; no API keys needed.
+- Use `list_media` to find a video’s `source_audio_tracks`. Pass the IDs you want to keep as `source_audio_track_ids` to `add_clip` or `set_source_audio_tracks`.
 
 ## Requirements
 
