@@ -61,7 +61,7 @@ struct SettingsView: View {
         return Button { tabKey = item.key } label: {
             VStack(spacing: 3) {
                 Image(systemName: item.symbol).font(.system(size: 20)).frame(width: 28, height: 26)
-                Text(item.rawValue).font(.system(size: 13))
+                Text(LocalizedStringKey(item.rawValue)).font(.system(size: 13))
             }
             .foregroundStyle(selected ? Theme.text : Theme.textDim)
             .padding(.horizontal, 10)
@@ -81,7 +81,7 @@ private struct PageTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text)
+        Text(LocalizedStringKey(text))
             .font(.system(size: 20, weight: .semibold))
             .foregroundStyle(Theme.text)
             .padding(.top, 4)
@@ -92,7 +92,7 @@ private struct PageTitle: View {
 private struct SectionLabel: View {
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(Theme.label()).kerning(1.4).foregroundStyle(Theme.textFaint)
+        Text(LocalizedStringKey(text)).textCase(.uppercase).font(Theme.label()).kerning(1.4).foregroundStyle(Theme.textFaint)
     }
 }
 
@@ -174,9 +174,11 @@ private struct SpeechLanguageRow: View {
     }
 
     private var detail: String {
-        var lines = [chosen.isEmpty ? "Automatic uses your Mac's language (\(macLanguage))." : "Captions and search hear speech in this language."]
+        var lines = [chosen.isEmpty
+            ? String(format: NSLocalizedString("Automatic uses your Mac's language (%@).", comment: ""), macLanguage)
+            : NSLocalizedString("Captions and search hear speech in this language.", comment: "")]
         if !unavailable.isEmpty {
-            lines.append("\(unavailable.joined(separator: ", ")) can't be transcribed on this Mac.")
+            lines.append(String(format: NSLocalizedString("%@ can't be transcribed on this Mac.", comment: ""), unavailable.joined(separator: ", ")))
         }
         return lines.joined(separator: " ")
     }
@@ -219,7 +221,7 @@ private struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title.uppercased())
+            Text(LocalizedStringKey(title)).textCase(.uppercase)
                 .font(Theme.label())
                 .kerning(1.5)
                 .foregroundStyle(Theme.textFaint)
@@ -246,8 +248,8 @@ private struct SettingsRow<Control: View>: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.text)
-                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(Theme.textDim) }
+                Text(LocalizedStringKey(title)).font(.system(size: 13)).foregroundStyle(Theme.text)
+                if let detail { Text(LocalizedStringKey(detail)).font(.system(size: 11)).foregroundStyle(Theme.textDim) }
             }
             Spacer(minLength: 0)
             control
@@ -267,7 +269,7 @@ private struct SegmentedChoice<Value: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, name in
                 Button { selection = value } label: {
-                    Text(name)
+                    Text(LocalizedStringKey(name))
                         .font(mono ? Theme.mono(11.5) : .system(size: 12))
                         .foregroundStyle(selection == value ? Theme.text : Theme.textDim)
                         .padding(.horizontal, 11)
@@ -314,7 +316,7 @@ private struct ThemeChoice: View {
                     .padding(3)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(selected ? Theme.accent : (hovering ? Theme.ink.opacity(0.25) : .clear), lineWidth: 2))
-                Text(theme.name)
+                Text(LocalizedStringKey(theme.name))
                     .font(.system(size: 11.5, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textDim)
             }
@@ -495,7 +497,7 @@ private struct ShortcutSettings: View {
 
             Divider().overlay(Theme.stroke)
             HStack {
-                Text(recorder.note ?? (keys.recording != nil ? "Press the new shortcut, or Esc to cancel." : "Click a shortcut to change it. Right-click for more."))
+                Text(recorder.note ?? (keys.recording != nil ? NSLocalizedString("Press the new shortcut, or Esc to cancel.", comment: "") : NSLocalizedString("Click a shortcut to change it. Right-click for more.", comment: "")))
                     .font(.system(size: 11.5))
                     .foregroundStyle(recorder.note != nil ? Theme.text : Theme.textDim)
                     .lineLimit(2)
@@ -541,7 +543,7 @@ private struct ShortcutRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(action.title)
+            Text(LocalizedStringKey(action.title))
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.text)
             if keys.isChanged(action) {
@@ -718,7 +720,7 @@ private struct OwnAgentRow: View {
                 // Always as wide as "Copy Prompt", so the note beside it doesn't rewrap when it says "Copied".
                 ZStack {
                     Text("Copy Prompt").hidden()
-                    Text(copied ? "Copied" : "Copy Prompt")
+                    Text(LocalizedStringKey(copied ? "Copied" : "Copy Prompt"))
                 }
             }
             .controlSize(.small)
@@ -740,7 +742,7 @@ private struct ToggleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(LocalizedStringKey(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                 Text(note)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textDim)
@@ -814,7 +816,7 @@ private struct AIRow: View {
         if state == .connected {
             Circle().fill(Color(hex: 0x7FC48A)).frame(width: 7, height: 7).help("Connected")
         } else {
-            Text(state == .missing ? "Not on this Mac" : "Not connected")
+            Text(LocalizedStringKey(state == .missing ? "Not on this Mac" : "Not connected"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(Theme.textDim)
                 .padding(.horizontal, 7)
@@ -867,7 +869,7 @@ private struct AIRow: View {
 
     private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).underline()
+            Text(LocalizedStringKey(title)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).underline()
         }
         .buttonStyle(.plain)
     }
@@ -933,7 +935,7 @@ private struct UpdateSettings: View {
         @ViewBuilder let content: Content
         var body: some View {
             VStack(alignment: .leading, spacing: 12) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(LocalizedStringKey(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -947,8 +949,8 @@ private struct UpdateSettings: View {
         let value: String
         var body: some View {
             HStack(spacing: 8) {
-                Text(name).foregroundStyle(Theme.textDim)
-                Text(value).foregroundStyle(Theme.text).textSelection(.enabled)
+                Text(LocalizedStringKey(name)).foregroundStyle(Theme.textDim)
+                Text(LocalizedStringKey(value)).foregroundStyle(Theme.text).textSelection(.enabled)
             }
             .font(.system(size: 12.5))
         }

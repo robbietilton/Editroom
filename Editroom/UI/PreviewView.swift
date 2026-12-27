@@ -412,11 +412,11 @@ struct TransportBar: View {
                 .help("Output level, left and right")
                 Menu {
                     ForEach(Self.zooms, id: \.0) { item in
-                        Button(item.0) { zoom = item.1 }
+                        Button(LocalizedStringKey(item.0)) { zoom = item.1 }
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(Self.zooms.first { $0.1 == zoom }?.0 ?? "Fit")
+                        Text(LocalizedStringKey(Self.zooms.first { $0.1 == zoom }?.0 ?? "Fit"))
                             .font(.system(size: 11.5, weight: .medium))
                         Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
                     }
@@ -520,7 +520,7 @@ private struct EmptyViewerPrompt: View {
                 }
                 .frame(width: 96, height: 70)
                 // Centred when they wrap (a vertical frame is narrow), and kept off the dashed edge.
-                Text(hasMedia ? "Drag media from the library to the timeline" : "Drop video, audio or images anywhere")
+                Text(LocalizedStringKey(hasMedia ? "Drag media from the library to the timeline" : "Drop video, audio or images anywhere"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(text)
                     .multilineTextAlignment(.center)

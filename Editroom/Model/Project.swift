@@ -57,7 +57,7 @@ enum ClipKind: String, Codable {
 }
 
 struct TextStyle: Codable, Hashable {
-    var string = "Text"
+    var string = locStr("Text")
     /// Font family; empty means the system font. New titles start in Helvetica (older ones keep what they had).
     var fontName = "Helvetica"
     var bold = true
@@ -708,9 +708,9 @@ extension Project {
         switch clip.kind {
         case .text:
             let s = clip.text.string.replacingOccurrences(of: "\n", with: " ")
-            return s.isEmpty ? "Text" : s
-        case .solid: return "Solid"
-        default: return asset(clip.assetID)?.name ?? "Missing"
+            return s.isEmpty ? locStr("Text") : s
+        case .solid: return locStr("Solid")
+        default: return asset(clip.assetID)?.name ?? locStr("Missing")
         }
     }
 
