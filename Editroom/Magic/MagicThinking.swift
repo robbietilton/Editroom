@@ -148,7 +148,7 @@ final class MagicThinking: NSObject {
         hint.backgroundColor = NSColor.black.withAlphaComponent(0.7).cgColor
         hint.cornerRadius = 11
         hint.opacity = 0
-        hintText.string = "Press esc to cancel"
+        hintText.string = "Press esc to cancel".loc
         hintText.font = NSFont.systemFont(ofSize: 11, weight: .medium)
         hintText.fontSize = 11
         hintText.foregroundColor = NSColor.white.withAlphaComponent(0.75).cgColor
