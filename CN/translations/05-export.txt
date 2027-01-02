@@ -1,0 +1,123 @@
+# 导出面板、导出进度、导出器的提示。
+=== Format
+格式
+=== MP4 Video
+MP4 视频
+=== WAV Audio
+WAV 音频
+=== FCPXML Timeline
+FCPXML 时间线
+=== FCPXML timeline
+FCPXML 时间线
+=== Codec
+编码
+=== Quality
+画质
+=== High
+高画质
+=== Web
+网络档
+=== Resolution
+分辨率
+=== Shape
+画幅
+=== Sequence shape
+跟随序列
+=== Vertical 9:16
+竖屏 9:16
+=== Square 1:1
+方形 1:1
+=== Portrait 4:5
+竖屏 4:5
+=== Range
+范围
+=== Whole timeline
+整条时间线
+=== In to out · 
+入点到出点 · 
+=== As mixed
+按混音结果
+=== No audio
+无音频
+=== Filename
+文件名
+=== Location
+位置
+=== Choose where exports are saved
+选择导出文件的保存位置
+=== Play preview
+播放预览
+=== Replace
+替换
+=== Replace “\(url.lastPathComponent)”?
+替换“\(url.lastPathComponent)”？
+=== A file with this name already exists in \(folder.lastPathComponent).
+\(folder.lastPathComponent) 里已经有同名文件。
+=== HEVC · HDR (HLG, 10-bit)
+HEVC · HDR (HLG，10-bit)
+=== H.264 can't carry HDR. For an SDR file, set the sequence to SDR.
+H.264 不支持 HDR。要得到 SDR 文件，请把序列设为 SDR。
+=== For Final Cut Pro and DaVinci Resolve. References original media files on disk without rendering.
+供 Final Cut Pro 和 DaVinci Resolve 使用。直接引用磁盘上的原始素材，不做渲染。
+=== Editroom-only effects (color grades, voice isolation, equalizers, speed ramps) don't transfer via XML.
+Editroom 专有的效果（调色、人声隔离、均衡器、变速曲线）不会随 XML 传递。
+=== Cuts, transforms, speed, dissolves, audio levels\(markers > 0 ? ", \(markers) markers" : "")
+剪切、变换、变速、叠化、音频电平\(markers > 0 ? "，\(markers) 个标记" : "")
+=== Source (\(Int(source.width)) × \(Int(source.height)))
+源尺寸 (\(Int(source.width)) × \(Int(source.height)))
+=== Upscaled from \(min(p.width, p.height))p
+由 \(min(p.width, p.height))p 放大
+=== \(out.clips.count) clips
+\(out.clips.count) 个片段
+=== \(p.videoTracks.count) video tracks · \(vClips) clips
+\(p.videoTracks.count) 条视频轨 · \(vClips) 个片段
+=== \(p.audioTracks.count) audio tracks · \(aClips) clips
+\(p.audioTracks.count) 条音频轨 · \(aClips) 个片段
+=== −14 LUFS · web, YouTube
+−14 LUFS · 网络、YouTube
+=== −16 LUFS · podcasts
+−16 LUFS · 播客
+=== −23 LUFS · broadcast
+−23 LUFS · 广播
+=== There's nothing on the timeline.
+时间线上什么都没有。
+=== There's no audio on the timeline.
+时间线上没有音频。
+
+# 导出进度
+=== Exports
+导出任务
+=== Exported
+已导出
+=== Export failed
+导出失败
+=== Cancelled
+已取消
+===  · cancelled
+ · 已取消
+===  · waiting
+ · 等待中
+=== Clear Finished
+清除已完成
+=== Show in Finder
+在访达中显示
+=== Cancel
+取消
+
+# 导出器的提示
+=== Nothing to export.
+没有可导出的内容。
+=== The timeline is empty.
+时间线是空的。
+=== This resolution isn't supported by the encoder.
+编码器不支持这个分辨率。
+=== Couldn't set up video rendering.
+无法设置视频渲染。
+=== Couldn't set up the equalizer.
+无法设置均衡器。
+=== Export failed unexpectedly.
+导出意外失败。
+=== Export stalled — the video encoder stopped responding. Try exporting at a lower resolution or shorter segment.
+导出卡住了——视频编码器停止响应。请试试降低分辨率或缩短分段后重新导出。
+=== Export stalled — macOS stopped reading the video. Try exporting again, at a lower resolution or in a shorter segment.
+导出卡住了——macOS 停止读取视频。请试试降低分辨率或缩短分段后重新导出。

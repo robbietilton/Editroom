@@ -1,4 +1,6 @@
 import Combine
+import Foundation
+#if canImport(Sparkle)
 import Sparkle
 
 /// Software updates through Sparkle, the same as Compositor's: the feed is appcast.xml on main (SUFeedURL in
@@ -41,3 +43,21 @@ final class Updates: ObservableObject {
     var lastCheck: Date? { updater?.lastUpdateCheckDate }
     var running: Bool { updater != nil }
 }
+#else
+/// Built without Sparkle, by scripts/build-cn.sh with only the Command Line Tools: there is no feed to check,
+/// so `running` stays false and Settings says this build doesn't check for updates.
+@MainActor
+final class Updates: ObservableObject {
+    static let shared = Updates()
+
+    @Published private(set) var canCheck = false
+    func start() {}
+    func check() {}
+    var automatic: Bool {
+        get { false }
+        set { objectWillChange.send() }
+    }
+    var lastCheck: Date? { nil }
+    var running: Bool { false }
+}
+#endif

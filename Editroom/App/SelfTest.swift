@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import AVFoundation
+import VideoToolbox
 
 /// Headless engine check: `Editroom --selftest <mediaDir> <outDir>`.
 /// Imports every file in mediaDir, builds a small multi-track edit, and exports MP4 + WAV.

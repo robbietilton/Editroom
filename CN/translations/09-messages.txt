@@ -1,0 +1,107 @@
+# 工程、文件、字幕相关的弹窗与提示，以及引擎报错。给 AI 代理看的 MCP 消息不在这里。
+=== 1 media file is missing
+1 个媒体文件缺失
+=== \(missing.count) media files are missing
+\(missing.count) 个媒体文件缺失
+=== Couldn't import 
+无法导入：
+=== Couldn't open \(url.lastPathComponent).
+无法打开 \(url.lastPathComponent)。
+=== Couldn't save to \(url.lastPathComponent).
+无法存储到 \(url.lastPathComponent)。
+===  and \(failed.count - 8) more
+ 以及另外 \(failed.count - 8) 个
+===  Install ffmpeg to import formats macOS can't decode.
+ 请安装 ffmpeg，以便导入 macOS 无法解码的格式。
+=== One file couldn't be brought in.
+有 1 个文件没能导入。
+=== \(failed) files couldn't be brought in.
+有 \(failed) 个文件没能导入。
+
+# 找不到文件
+=== “\(url.lastPathComponent)” can't be found. It may have been moved or deleted.
+找不到“\(url.lastPathComponent)”。它可能被移动或删除了。
+=== “\(url.lastPathComponent)” can't be used in place of “\(original.lastPathComponent)”.
+“\(url.lastPathComponent)”不能用来替换“\(original.lastPathComponent)”。
+=== The folder “\(f.name)” is missing
+文件夹“\(f.name)”找不到了
+=== There's no media in “\(f.name)”.
+“\(f.name)”里没有素材。
+=== \(n) item\(n == 1 ? " in it can't" : "s in it can't") be found. Locate the folder and everything in it is found again.
+其中有 \(n) 项找不到。定位文件夹后，里面的内容都会重新找到。
+=== \n\nLocate one and any others in the same folder are found too.
+\n\n定位其中一个，同一文件夹里的其他文件也会一并找到。
+=== “\(url.lastPathComponent)” isn't a 3D .cube LUT this app can read.
+“\(url.lastPathComponent)”不是这个应用能读取的 3D .cube LUT。
+
+# 删除、存储、匹配的弹窗
+=== Delete \(names.count) items?
+删除这 \(names.count) 项？
+=== Delete the folder “\(names[0])”?
+删除文件夹“\(names[0])”？
+=== Delete “\(names[0])”?
+删除“\(names[0])”？
+=== \(clipCount) clip\(clipCount == 1 ? " on the timeline uses" : "s on the timeline use") \(names.count == 1 ? "it" : "them") and will be deleted too. The files stay on your Mac, and Undo brings everything back.
+\(clipCount) 个时间线片段用到了它们，也会被一并删除。文件仍保留在你的 Mac 上，撤销即可全部恢复。
+=== Save changes to “\(title)”?
+存储对“\(title)”的更改？
+=== Your changes to “\(title)” will be lost.
+你对“\(title)”的更改将丢失。
+=== Discard unsaved changes?
+放弃未存储的更改？
+=== Your changes will be lost if you don't save them.
+如果不存储，你的更改将会丢失。
+=== Discard
+不存储
+=== Don't Save
+不存储
+=== Not Now
+暂不
+=== Match
+匹配
+=== Match the sequence to “\(asset.name)”?
+让序列设置匹配“\(asset.name)”？
+=== Keep Current
+保留当前版本
+=== \(asset.width) × \(asset.height) · \(InspectorView.fpsLabel(fps))\nThe sequence is currently \(project.width) × \(project.height) · \(InspectorView.fpsLabel(project.fps)).
+\(asset.width) × \(asset.height) · \(InspectorView.fpsLabel(fps))\n序列当前是 \(project.width) × \(project.height) · \(InspectorView.fpsLabel(project.fps))。
+
+# 字幕
+=== Add Captions
+添加字幕
+=== Captions come from what's said in clips of people talking. Add some to the timeline, or pick a clip with sound.
+字幕来自片段里人物说的话。请把这类片段加到时间线，或选中一个带声音的片段。
+=== Nothing to caption
+没有可配字幕的内容
+=== No speech found
+未检测到人声
+=== Nothing is said in the picked clips
+所选片段里没有人说话
+=== Nothing is said in \($0)
+“\($0)”里没有人说话
+=== The picked clips have no sound to caption.
+所选片段没有声音，没法配字幕。
+=== The picked clips have nothing said in them to caption.
+所选片段里没有说话声，没法配字幕。
+=== The picked clips are on locked tracks. Unlock them to add captions.
+所选片段在已锁定的轨道上。请先解锁再添加字幕。
+
+# 连接 AI 应用时的提示
+=== Claude Code isn't installed.
+没有安装 Claude Code。
+=== Claude Code couldn't make the change.
+Claude Code 没能完成这次更改。
+=== Couldn't make the Claude extension.
+无法创建 Claude 扩展。
+=== Couldn't update Antigravity's settings.
+无法更新 Antigravity 的设置。
+=== The Claude app isn't on this Mac.
+这台 Mac 上没有 Claude 应用。
+
+# 引擎
+=== Couldn't analyse the sound.
+无法分析声音。
+=== Couldn't process the sound.
+无法处理声音。
+=== Couldn't read the sound.
+无法读取声音。

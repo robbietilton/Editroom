@@ -1,4 +1,5 @@
 import AppKit
+#if canImport(Sparkle)
 import Sparkle
 
 /// Sparkle's own windows for every step of an update but one: the update it finds is offered in a plain alert, the
@@ -242,3 +243,4 @@ final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
         #endif
     }
 }
+#endif
