@@ -18,7 +18,7 @@ struct VideoScopesPanel: View {
 
     private func scope(_ name: String, _ trace: CGImage?, tints: [UInt32] = [0xFFFFFF], round: Bool = false, help: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.textDim).frame(height: 14)
+            Text(name.loc).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.textDim).frame(height: 14)
             GeometryReader { geo in
                 let height = geo.size.height, width = round ? min(geo.size.width, height) : geo.size.width
                 ZStack {
@@ -34,7 +34,7 @@ struct VideoScopesPanel: View {
                 .background(.black)
             }
         }
-        .help(help)
+        .help(help.loc)
     }
 }
 

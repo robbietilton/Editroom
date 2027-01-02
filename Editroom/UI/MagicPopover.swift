@@ -44,16 +44,16 @@ struct MagicPopover: View {
     @ViewBuilder private var content: some View {
         if let kind = ai.tab.kind {
             if !ai.installed(kind) {
-                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: "Uses your \(kind == .gemini ? "Google" : kind.name) plan", title: "Get the \(kind.app.title) app",
+                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan"), title: String(localized: "Get the \(kind.app.title) app"),
                          text: kind == .claude ? "Claude edits for you through the Claude app on this Mac. Install it, then come back to connect."
                              : kind == .gemini ? "Gemini edits for you through Google's Antigravity app on this Mac. Install it, then come back to connect."
                              : "ChatGPT edits for you through the ChatGPT app on this Mac. Install it, then come back to connect.") {
-                    PillButton(title: "Download \(kind.app.title)", prominent: true) {
+                    PillButton(title: String(localized: "Download \(kind.app.title)"), prominent: true) {
                         if let url = (kind == .claude ? AgentApp.claude : kind.app).download { NSWorkspace.shared.open(url) }
                     }
                 }
             } else if kind == .claude, connections.states[.claude] == .waiting {
-                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: "Uses your \(kind == .gemini ? "Google" : kind.name) plan", title: "Finish in the Claude app",
+                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan"), title: "Finish in the Claude app",
                          text: "Claude is asking whether to add Editroom. Click Install there and this updates by itself.") {
                     HStack(spacing: 8) {
                         PillButton(title: "Cancel", prominent: false) { connections.cancelWaiting() }
@@ -61,18 +61,18 @@ struct MagicPopover: View {
                     }
                 }
             } else if !ai.connected(kind) {
-                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: "Uses your \(kind == .gemini ? "Google" : kind.name) plan", title: "Connect \(kind.name)",
+                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan"), title: String(localized: "Connect \(kind.name)"),
                          text: kind == .claude ? "Let Claude edit for you, with your Claude plan. Nothing is shared until you ask it to make an edit."
                              : kind == .gemini ? "Let Gemini edit for you, with your Google plan. It works through Antigravity on this Mac."
                              : "Let ChatGPT edit for you, with your ChatGPT plan. Nothing is shared until you ask it to make an edit.") {
                     PillButton(title: "Connect", prominent: true) { connect(kind) }
                 }
                 if case .failed(let why) = connections.states[app(for: kind)] {
-                    Text(why).font(.system(size: 11)).foregroundStyle(Color(hex: 0xE5735C)).frame(maxWidth: .infinity).padding(.top, 6)
+                    Text(why.loc).font(.system(size: 11)).foregroundStyle(Color(hex: 0xE5735C)).frame(maxWidth: .infinity).padding(.top, 6)
                 }
             } else if !ai.runnable(kind), kind == .gemini {
                 // Connected, but Magic runs Antigravity's CLI, which is a separate install from Google.
-                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: "Uses your \(kind == .gemini ? "Google" : kind.name) plan", title: "Get the Antigravity CLI",
+                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan"), title: "Get the Antigravity CLI",
                          text: "Magic runs Gemini with Antigravity's command-line agent and your Antigravity sign-in. Install it once, then come back.") {
                     PillButton(title: "Get the Antigravity CLI", prominent: true) {
                         if let url = URL(string: "https://antigravity.google/product/antigravity-cli") { NSWorkspace.shared.open(url) }
@@ -81,7 +81,7 @@ struct MagicPopover: View {
             } else if !ai.runnable(kind) {
                 // Connected for use from the Claude app, but Magic runs Claude Code, which the Claude
                 // app installs the first time its Code tab is opened.
-                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: "Uses your \(kind == .gemini ? "Google" : kind.name) plan", title: "Open Claude Code once",
+                Centered(logo: AppLogo(kind: kind, size: 32), chip: AnyView(AIChip(ai: ai, addModel: addModel)), note: String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan"), title: "Open Claude Code once",
                          text: "Magic uses Claude Code, which comes with the Claude app. Open the Claude app's Code tab once, then come back.") {
                     PillButton(title: "Open Claude", prominent: true) {
                         if let url = AgentConnect.appURL(AgentConnect.claudeBundleID) {
@@ -119,7 +119,7 @@ struct MagicPopover: View {
                               submit: goLocal)
                         .padding(.bottom, 11)
                 } else if let why = LocalBrain.unavailableReason {
-                    Text(why)
+                    Text(why.loc)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
@@ -235,11 +235,11 @@ private struct Centered<Buttons: View>: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 logo.padding(.bottom, 7)
-                Text(title)
+                Text(title.loc)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .padding(.bottom, 3)
-                Text(text)
+                Text(text.loc)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textDim)
                     .multilineTextAlignment(.center)
@@ -305,8 +305,8 @@ private struct PromptForm: View {
 
     private var placeholder: String {
         hasEdit
-            ? "Describe what to change, or leave this empty and \(kind.name) will make the best video it can from your Media."
-            : "Describe the video you want, or leave this empty and \(kind.name) will make the best video it can from the clips and music in your Media."
+            ? String(localized: "Describe what to change, or leave this empty and \(kind.name) will make the best video it can from your Media.")
+            : String(localized: "Describe the video you want, or leave this empty and \(kind.name) will make the best video it can from the clips and music in your Media.")
     }
 
     var body: some View {
@@ -333,7 +333,7 @@ private struct PromptForm: View {
                         AIChip(ai: ai)
                         EffortChip(ai: ai, kind: kind)
                     }
-                    PlanNote(text: "Uses your \(kind.name) plan")
+                    PlanNote(text: String(localized: "Uses your \(kind.name) plan"))
                 }
                 Spacer()
                 PillButton(title: "Make it", prominent: true, action: go)
@@ -394,9 +394,9 @@ private struct IdeasMenu: View {
         menu.autoenablesItems = false
         for (i, (title, ideas)) in sections.enumerated() {
             if i > 0 { menu.addItem(.separator()) }
-            menu.addItem(NSMenuItem.sectionHeader(title: title))
+            menu.addItem(NSMenuItem.sectionHeader(title: title.loc))
             for idea in ideas {
-                let item = ActionItem(idea.name) { use(idea.prompt) }
+                let item = ActionItem(idea.name) { use(idea.prompt.loc) }
                 item.image = NSImage(systemSymbolName: idea.symbol, accessibilityDescription: nil)
                 menu.addItem(item)
             }
@@ -431,7 +431,7 @@ private struct HistoryMenu: View {
     private func open() {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        menu.addItem(NSMenuItem.sectionHeader(title: "History"))
+        menu.addItem(NSMenuItem.sectionHeader(title: "History".loc))
         let entries = model.magicHistory
         if entries.isEmpty {
             menu.addItem(ActionItem("Prompts you send show up here.", enabled: false) {})
@@ -524,7 +524,7 @@ private struct MenuIcon: View {
 private struct PlanNote: View {
     let text: String
     var body: some View {
-        Text(text)
+        Text(text.loc)
             .font(.system(size: 10.5))
             .foregroundStyle(Theme.textFaint)
             .padding(.leading, 4)
@@ -601,7 +601,7 @@ private struct PromptBox: View {
     private var box: some View {
         ZStack(alignment: .topLeading) {
             if text.isEmpty {
-                Text(placeholder)
+                Text(placeholder.loc)
                     .font(Self.font)
                     .foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 14)
@@ -618,7 +618,7 @@ private struct PromptBox: View {
         // The text laid out at this width, unseen and behind, to measure how tall it wants to be. (Behind,
         // not in the box: in it, a tall text made the box's layout taller and the editor never scrolled.)
         .background(alignment: .topLeading) {
-            Text(text.isEmpty ? placeholder : text + " ")
+            Text(text.isEmpty ? placeholder.loc : text + " ")
                 .font(Self.font)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
@@ -807,7 +807,7 @@ private struct MentionOption: Identifiable {
         // people find out it exists.
         var pointers: [MentionOption] = [selected > 0
             ? MentionOption(id: "selected", name: "selected", detail: "\(selected) clip\(selected == 1 ? "" : "s")")
-            : MentionOption(id: "selected", name: "selected", detail: "Select clips first", enabled: false)]
+            : MentionOption(id: "selected", name: "selected", detail: "Select clips first".loc, enabled: false)]
         pointers.append(MentionOption(id: "playhead", name: "playhead", detail: clock(model.playhead)))
         if let r = p.playRange {
             pointers.append(MentionOption(id: "in-out", name: "in-out", detail: "\(clock(r.start)) to \(clock(r.end))"))
@@ -900,7 +900,7 @@ private struct ChipLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
-            Text(title).font(.system(size: 11, weight: .medium))
+            Text(title.loc).font(.system(size: 11, weight: .medium))
             Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
         }
         .foregroundStyle(Theme.chip)
@@ -929,7 +929,7 @@ private struct AIChip: View {
                     Image(systemName: "apple.logo").font(.system(size: 10.5, weight: .semibold))
                         .offset(y: -1)
                 }
-                Text(title).font(.system(size: 11, weight: .medium))
+                Text(title.loc).font(.system(size: 11, weight: .medium))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
             }
             .foregroundStyle(Theme.chip)
@@ -978,7 +978,7 @@ private struct AIChip: View {
                 row.attributedTitle = Self.titled(kind.name, AppLogo.menuIcon(kind))
             } else {
                 row = ActionItem("Local") { ai.tab = .local }
-                row.attributedTitle = Self.titled("Local", Self.localMenuIcon)
+                row.attributedTitle = Self.titled("Local".loc, Self.localMenuIcon)
             }
             row.state = ai.tab == tab ? .on : .off
             menu.addItem(row)
@@ -1037,7 +1037,7 @@ private struct EffortChip: View {
                 get: { ai.effort(for: kind) },
                 set: { ai.setModel(ai.model(for: kind), effort: $0, for: kind) })) {
                 ForEach(efforts, id: \.self) { e in
-                    Text(MagicAgent.effortName(e)).tag(e)
+                    Text(MagicAgent.effortName(e).loc).tag(e)
                 }
             }
             .pickerStyle(.inline)
@@ -1071,13 +1071,13 @@ struct MagicNoteView: View {
                         .frame(width: 18, height: 18)
                         .offset(y: -1.5)
                 }
-                Text(note.agent?.name ?? "Local").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(note.agent?.name ?? "Local".loc).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
                 if !note.detail.isEmpty {
                     Text(note.detail).font(.system(size: 11)).foregroundStyle(Theme.textFaint)
                 }
             }
             // AIs write links in Markdown ([CC0](https://…)): shown as links you can click.
-            Text((try? AttributedString(markdown: note.text.isEmpty ? "Done." : note.text,
+            Text((try? AttributedString(markdown: note.text.isEmpty ? "Done.".loc : note.text,
                                         options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
                  ?? AttributedString(note.text))
                 .tint(Color(hex: 0x8AB4FF))
@@ -1324,7 +1324,7 @@ enum LocalMagic {
                 state.status = nil
                 MagicThinking.current?.end()
                 let a = EditroomAlert()
-                a.messageText = "Local couldn't read that"
+                a.messageText = String(localized: "Local couldn't read that")
                 a.informativeText = (error as? LocalBrain.Failure)?.message ?? error.localizedDescription
                 a.runModal()
                 return

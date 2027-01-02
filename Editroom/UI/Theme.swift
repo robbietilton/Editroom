@@ -258,7 +258,7 @@ final class ThemeStore: ObservableObject {
     /// The windows' own colours, and light or dark for what macOS draws.
     func apply() {
         NSApp.appearance = NSAppearance(named: resolved.isLight ? .aqua : .darkAqua)
-        for window in NSApp.windows where window.canBecomeMain || window.title == "Settings" {
+        for window in NSApp.windows where window.canBecomeMain || window.title == "Settings".loc {
             window.backgroundColor = Theme.NS.panel
         }
         TimelineCanvas.current?.needsDisplay = true
@@ -295,7 +295,7 @@ struct IconButton: View {
         .opacity(enabled ? 1 : 0.35)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 

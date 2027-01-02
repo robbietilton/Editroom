@@ -265,7 +265,7 @@ final class MagicShow: NSObject {
             MagicThinking.current?.analyze(assets: visualIDs)
             let found = await analyze(visuals, song: song) { done, total in
                 guard run == runID else { return }
-                state.status = done < total ? "Analyzing \(done) of \(total)" : nil
+                state.status = done < total ? String(localized: "Analyzing \(done) of \(total)") : nil
             }
             // Stopped meanwhile: nothing to do.
             guard run == runID else { return }

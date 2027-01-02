@@ -54,7 +54,7 @@ struct ExportProgressPill: View {
     private func status(_ item: ExportQueue.Item) -> String {
         let pct = "\(Int(queue.progress * 100))%"
         guard let left = queue.timeLeft else { return pct }
-        return pct + "  ·  " + Timecode.short(left) + " left"
+        return pct + "  ·  " + String(localized: "\(Timecode.short(left)) left")
     }
 }
 
@@ -119,10 +119,10 @@ private struct ExportList: View {
         }
         switch item.status {
         case .running: return kind + " · \(Int(queue.progress * 100))%"
-        case .waiting: return kind + " · waiting"
-        case .done: return kind + " · " + (item.loudnessNote ?? "done")
-        case .failed(let m): return m
-        case .cancelled: return kind + " · cancelled"
+        case .waiting: return kind + " · " + "waiting".loc
+        case .done: return kind + " · " + (item.loudnessNote ?? "done".loc)
+        case .failed(let m): return m.loc
+        case .cancelled: return kind + " · " + "cancelled".loc
         }
     }
 }

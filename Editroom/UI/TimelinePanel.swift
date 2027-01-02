@@ -100,7 +100,7 @@ struct RangeReadout: View {
     private func point(_ label: String, _ t: Double) -> some View {
         Button { model.seek(to: t) } label: {
             HStack(spacing: 5) {
-                Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textFaint)
+                Text(label.loc).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textFaint)
                 Text(Timecode.string(t, fps: model.project.fps))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.text)
@@ -108,7 +108,7 @@ struct RangeReadout: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Go to \(label) (\(label == "In" ? "I" : "O") sets it)")
+        .help("Go to \(label.loc) (\(label == "In" ? "I" : "O") sets it)")
     }
 
     static func length(_ s: Double) -> String {
@@ -137,7 +137,7 @@ struct ToolKey: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 
@@ -154,7 +154,7 @@ struct ToggleChip: View {
             // On is the same grey as the Split and Delete commands, off matches a disabled Delete: its
             // own 0.4 with macOS halving a disabled button again, so 0.2. Neither has a key behind it,
             // only a faint one on hover.
-            Text(title).font(.system(size: 11.5, weight: .medium))
+            Text(title.loc).font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(on ? (hovering ? Theme.text : Theme.textDim) : Theme.textDim.opacity(hovering ? 0.6 : 0.2))
             .padding(.horizontal, 10)
             .frame(height: 24)
@@ -164,7 +164,7 @@ struct ToggleChip: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 
@@ -178,7 +178,7 @@ struct TextAction: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(title.loc)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(hovering ? Theme.text : Theme.textDim)
                 .padding(.horizontal, 9)
@@ -190,7 +190,7 @@ struct TextAction: View {
         .opacity(enabled ? 1 : 0.4)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 
@@ -555,7 +555,7 @@ struct AddTrackButton: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                Text(label).font(.system(size: 10, weight: .medium))
+                Text(label.loc).font(.system(size: 10, weight: .medium))
                 Spacer()
             }
             .foregroundStyle(hovering ? Theme.text : Theme.textFaint)
@@ -567,7 +567,7 @@ struct AddTrackButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help("Add \(label) Track")
+        .help("Add \(label.loc) Track")
     }
 }
 
@@ -606,7 +606,7 @@ struct TrackHeader: View {
         HStack(spacing: 3) {
             // The number, then the name if the track has one ("A1 · Voice"). Double-click to name it.
             HStack(spacing: 1) {
-                Text(label)
+                Text(label.loc)
                     .font(Theme.mono(11.5, .semibold))
                     .foregroundStyle(off ? Theme.textFaint : Theme.text)
                 if track.duckUnder != nil {
@@ -722,7 +722,7 @@ struct MiniKey: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 
@@ -748,7 +748,7 @@ struct LetterToggle: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
+        .help(help.loc)
     }
 }
 

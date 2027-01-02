@@ -61,7 +61,7 @@ struct SettingsView: View {
         return Button { tabKey = item.key } label: {
             VStack(spacing: 3) {
                 Image(systemName: item.symbol).font(.system(size: 20)).frame(width: 28, height: 26)
-                Text(item.rawValue).font(.system(size: 13))
+                Text(item.rawValue.loc).font(.system(size: 13))
             }
             .foregroundStyle(selected ? Theme.text : Theme.textDim)
             .padding(.horizontal, 10)
@@ -81,7 +81,7 @@ private struct PageTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text)
+        Text(text.loc)
             .font(.system(size: 20, weight: .semibold))
             .foregroundStyle(Theme.text)
             .padding(.top, 4)
@@ -92,7 +92,7 @@ private struct PageTitle: View {
 private struct SectionLabel: View {
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(Theme.label()).kerning(1.4).foregroundStyle(Theme.textFaint)
+        Text(text.loc.uppercased()).font(Theme.label()).kerning(1.4).foregroundStyle(Theme.textFaint)
     }
 }
 
@@ -174,9 +174,9 @@ private struct SpeechLanguageRow: View {
     }
 
     private var detail: String {
-        var lines = [chosen.isEmpty ? "Automatic uses your Mac's language (\(macLanguage))." : "Captions and search hear speech in this language."]
+        var lines = [chosen.isEmpty ? String(localized: "Automatic uses your Mac's language (\(macLanguage)).") : String(localized: "Captions and search hear speech in this language.")]
         if !unavailable.isEmpty {
-            lines.append("\(unavailable.joined(separator: ", ")) can't be transcribed on this Mac.")
+            lines.append(String(localized: "\(unavailable.joined(separator: ", ")) can't be transcribed on this Mac."))
         }
         return lines.joined(separator: " ")
     }
@@ -219,7 +219,7 @@ private struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title.uppercased())
+            Text(title.loc.uppercased())
                 .font(Theme.label())
                 .kerning(1.5)
                 .foregroundStyle(Theme.textFaint)
@@ -246,8 +246,8 @@ private struct SettingsRow<Control: View>: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.text)
-                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(Theme.textDim) }
+                Text(title.loc).font(.system(size: 13)).foregroundStyle(Theme.text)
+                if let detail { Text(detail.loc).font(.system(size: 11)).foregroundStyle(Theme.textDim) }
             }
             Spacer(minLength: 0)
             control
@@ -267,7 +267,7 @@ private struct SegmentedChoice<Value: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, name in
                 Button { selection = value } label: {
-                    Text(name)
+                    Text(name.loc)
                         .font(mono ? Theme.mono(11.5) : .system(size: 12))
                         .foregroundStyle(selection == value ? Theme.text : Theme.textDim)
                         .padding(.horizontal, 11)
@@ -314,7 +314,7 @@ private struct ThemeChoice: View {
                     .padding(3)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(selected ? Theme.accent : (hovering ? Theme.ink.opacity(0.25) : .clear), lineWidth: 2))
-                Text(theme.name)
+                Text(theme.name.loc)
                     .font(.system(size: 11.5, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textDim)
             }
@@ -412,7 +412,7 @@ private final class ShortcutRecorder: ObservableObject {
                 // Escape cancels.
                 if let combo = KeyCombo(event: e) {
                     if let taken = ShortcutStore.shared.set(action, to: combo) {
-                        self.show("\(combo.display) was \(taken.title)'s shortcut, so \(taken.title) no longer has it.")
+                        self.show(String(localized: "\(combo.display) was \(taken.title.loc)'s shortcut, so \(taken.title.loc) no longer has it."))
                     }
                 }
                 self.stop()
@@ -450,7 +450,7 @@ private struct ShortcutSettings: View {
     private func matches(_ a: ShortcutAction) -> Bool {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return true }
-        return a.title.lowercased().contains(q) || keys.combos(a).contains { $0.display.lowercased().contains(q) }
+        return a.title.lowercased().contains(q) || a.title.loc.lowercased().contains(q) || keys.combos(a).contains { $0.display.lowercased().contains(q) }
     }
 
     var body: some View {
@@ -495,7 +495,7 @@ private struct ShortcutSettings: View {
 
             Divider().overlay(Theme.stroke)
             HStack {
-                Text(recorder.note ?? (keys.recording != nil ? "Press the new shortcut, or Esc to cancel." : "Click a shortcut to change it. Right-click for more."))
+                Text(recorder.note ?? (keys.recording != nil ? String(localized: "Press the new shortcut, or Esc to cancel.") : String(localized: "Click a shortcut to change it. Right-click for more.")))
                     .font(.system(size: 11.5))
                     .foregroundStyle(recorder.note != nil ? Theme.text : Theme.textDim)
                     .lineLimit(2)
@@ -541,7 +541,7 @@ private struct ShortcutRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(action.title)
+            Text(action.title.loc)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.text)
             if keys.isChanged(action) {
@@ -653,7 +653,7 @@ private struct MagicSettings: View {
                               isOn: $server.enabled)
                     OwnAgentRow(enabled: server.enabled)
                     if let problem = server.problem, server.enabled {
-                        Text(problem).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xE5735C))
+                        Text(problem.loc).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xE5735C))
                     }
                     // Only agents that have done something in the last minute.
                     TimelineView(.periodic(from: .now, by: 5)) { context in
@@ -740,8 +740,8 @@ private struct ToggleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
-                Text(note)
+                Text(title.loc).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(note.loc)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
@@ -789,7 +789,7 @@ private struct AIRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(tab.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text(tab.name.loc).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                     if tab.kind != nil { badge }
                 }
                 detail
@@ -826,18 +826,18 @@ private struct AIRow: View {
     /// What it goes through, and the one thing to do about its connection, as a link.
     @ViewBuilder private var detail: some View {
         if let kind = tab.kind {
-            let via = kind == .claude ? "the Claude app" : kind == .gemini ? "Antigravity" : "the ChatGPT app"
+            let via = kind == .claude ? String(localized: "the Claude app") : kind == .gemini ? "Antigravity" : String(localized: "the ChatGPT app")
             HStack(spacing: 4) {
                 switch state {
                 case .missing:
-                    link("Get the \(kind.app.title) app") { if let url = kind.app.download { NSWorkspace.shared.open(url) } }
+                    link(String(localized: "Get the \(kind.app.title) app")) { if let url = kind.app.download { NSWorkspace.shared.open(url) } }
                 case .working:
                     note("One moment…")
                 case .waiting:
                     note("Click Install in the Claude app to finish ·")
                     link("Cancel") { connect.cancelWaiting() }
                 case .failed(let why):
-                    Text(why).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xE5735C)).lineLimit(2)
+                    Text(why.loc).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xE5735C)).lineLimit(2)
                     link("Try again") { connect.connect(kind.app) }
                 case .connected where kind == .gemini && !ai.runnable(.gemini):
                     note("For Magic, also")
@@ -845,10 +845,10 @@ private struct AIRow: View {
                         if let url = URL(string: "https://antigravity.google/product/antigravity-cli") { NSWorkspace.shared.open(url) }
                     }
                 case .connected:
-                    note("Through \(via) ·")
+                    note(String(localized: "Through \(via) ·"))
                     link("Disconnect") { connect.disconnect(kind == .claude && connect.states[.claude] != .connected ? .claudeCode : kind.app) }
                 case .ready:
-                    note("Uses your \(kind == .gemini ? "Google" : kind.name) plan through \(via) ·")
+                    note(String(localized: "Uses your \(kind == .gemini ? "Google" : kind.name) plan through \(via) ·"))
                     link("Connect") {
                         // Connecting an app means letting AI apps in.
                         if !MCPServer.shared.enabled { MCPServer.shared.enabled = true }
@@ -862,12 +862,12 @@ private struct AIRow: View {
     }
 
     private func note(_ s: String) -> some View {
-        Text(s).font(.system(size: 11.5)).foregroundStyle(Theme.textDim).lineLimit(1)
+        Text(s.loc).font(.system(size: 11.5)).foregroundStyle(Theme.textDim).lineLimit(1)
     }
 
     private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).underline()
+            Text(title.loc).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).underline()
         }
         .buttonStyle(.plain)
     }
@@ -881,7 +881,7 @@ private struct UpdateSettings: View {
     private var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—" }
     @ObservedObject private var updates = Updates.shared
     private var checked: String {
-        guard let d = updates.lastCheck else { return "Never" }
+        guard let d = updates.lastCheck else { return "Never".loc }
         return d.formatted(date: .abbreviated, time: .shortened)
     }
 
@@ -933,7 +933,7 @@ private struct UpdateSettings: View {
         @ViewBuilder let content: Content
         var body: some View {
             VStack(alignment: .leading, spacing: 12) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(title.loc).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -947,7 +947,7 @@ private struct UpdateSettings: View {
         let value: String
         var body: some View {
             HStack(spacing: 8) {
-                Text(name).foregroundStyle(Theme.textDim)
+                Text(name.loc).foregroundStyle(Theme.textDim)
                 Text(value).foregroundStyle(Theme.text).textSelection(.enabled)
             }
             .font(.system(size: 12.5))

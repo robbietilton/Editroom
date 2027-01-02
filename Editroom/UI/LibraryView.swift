@@ -259,7 +259,7 @@ extension LibraryView {
             .keyboardShortcut("i", modifiers: .command)
         Divider()
         Picker("View as", selection: $layout) {
-            ForEach(MediaLayout.allCases) { Text($0.name).tag($0) }
+            ForEach(MediaLayout.allCases) { Text($0.name.loc).tag($0) }
         }
         .pickerStyle(.inline)
     }
@@ -278,7 +278,7 @@ private struct SearchField: View {
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(saying ? Theme.text : Theme.textFaint)
                 .help(saying ? "Searching what's said in your clips" : "")
-            TextField(prompt, text: $text)
+            TextField(prompt.loc, text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
@@ -422,7 +422,7 @@ private struct AddButton: View {
                 model.dragPayload = payload
                 return NSItemProvider(object: ("editroom:" + (payload == .text ? "text" : "solid")) as NSString)
             }
-            .help(help)
+            .help(help.loc)
     }
 }
 
@@ -499,8 +499,8 @@ private struct AssetRow: View {
     private var detail: String {
         switch asset.kind {
         case .video: Timecode.short(asset.duration)
-        case .audio: Timecode.short(asset.duration) + "  ·  Audio"
-        case .image: "Photo"
+        case .audio: Timecode.short(asset.duration) + "  ·  " + "Audio".loc
+        case .image: "Photo".loc
         }
     }
 
@@ -510,7 +510,7 @@ private struct AssetRow: View {
         if asset.kind != .image { parts.append(Timecode.short(asset.duration)) }
         if asset.width > 0 { parts.append("\(asset.width)×\(asset.height)") }
         if asset.kind == .video, asset.fps > 0 { parts.append(String(format: "%g fps", (asset.fps * 100).rounded() / 100)) }
-        if asset.kind == .audio { parts.append("Audio") }
+        if asset.kind == .audio { parts.append("Audio".loc) }
         return parts.joined(separator: " · ")
     }
 
@@ -813,7 +813,7 @@ private struct MediaTitle: View {
             .padding(.leading, -6)
             .onHover { hoveringBack = $0 }
             .animation(.easeOut(duration: 0.12), value: hoveringBack)
-            .help(up.map { "Back to \(tree.name($0))" } ?? "Back to Media")
+            .help(up.map { String(localized: "Back to \(tree.name($0))") } ?? String(localized: "Back to Media"))
             Text(tree.name(folder).uppercased())
                 .font(Theme.label())
                 .kerning(1.6)

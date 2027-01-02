@@ -95,13 +95,13 @@ struct InspectorView: View {
     private func title(_ clips: [Clip]) -> String {
         if clips.isEmpty, showsCaptions {
             let n = model.captionSelection.count
-            return n > 1 ? "\(n) captions" : n == 1 ? "Caption" : "Captions"
+            return n > 1 ? String(localized: "\(n) captions") : n == 1 ? "Caption".loc : "Captions".loc
         }
-        if clips.isEmpty { return "Sequence" }
+        if clips.isEmpty { return "Sequence".loc }
         let groups = Set(clips.map { $0.linkID ?? $0.id })
         if groups.count == 1, let c = primary(clips) { return model.project.name(of: c) }
         // A video and its own sound are one clip.
-        return "\(groups.count) clips"
+        return String(localized: "\(groups.count) clips")
     }
 
     private func headerSymbol(_ clips: [Clip]) -> String {
@@ -255,7 +255,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(label.loc)
                 .font(.system(size: 11.5))
                 .foregroundStyle(on == false ? Theme.textFaint : Theme.text)
             // Highlight and outline: an eye right after the name, to show or hide them (as Grade's beside its title).
@@ -373,7 +373,7 @@ struct InspectorView: View {
                         Text("Recording").font(.system(size: 11.5)).foregroundStyle(Theme.text).fixedSize()
                         MenuField(label: file.recordingName(current)) {
                             ForEach(file.recordings.indices, id: \.self) { n in
-                                let kind = [1: " (mono)", 2: " (stereo)"][file.recordings[n].channels] ?? ""
+                                let kind = [1: String(localized: " (mono)"), 2: String(localized: " (stereo)")][file.recordings[n].channels] ?? ""
                                 Toggle(file.recordingName(n) + kind, isOn: Binding(get: { n == current }, set: { _ in
                                     model.setRecording(n, for: Set(audio.map(\.id)))
                                 }))
@@ -510,7 +510,7 @@ struct InspectorView: View {
                         Button("Flat") { effect(ids) { $0.eq = Equalizer() } }
                         Divider()
                         ForEach(Equalizer.Preset.allCases, id: \.self) { preset in
-                            Button(preset.title) { effect(ids) { $0.eq = preset.equalizer } }
+                            Button(preset.title.loc) { effect(ids) { $0.eq = preset.equalizer } }
                         }
                     }
                     ForEach([("Bass", "speaker.wave.1", \Equalizer.bass), ("Mid", "speaker.wave.2", \Equalizer.mid),
@@ -552,7 +552,7 @@ struct InspectorView: View {
             }
         }
         let name = section == .titlePosition && clips.contains(where: \.isTransformable) ? section.rawValue : title(section)
-        return InspectorPaste(section: section, title: "Paste \(name)") {
+        return InspectorPaste(section: section, title: String(localized: "Paste \(name.loc)")) {
             InspectorSectionState.discardFocus()
             let titles = model.pastedSections(section).map(title)
             titles.forEach(InspectorSectionState.open)
@@ -608,7 +608,7 @@ struct InspectorView: View {
                     titleRow("Colors", icon: "paintpalette") {
                         MenuField(label: hueRange.label) {
                             ForEach(HueSaturation.Range.allCases, id: \.self) { r in
-                                Button(r.label + (hs.shift(r).isZero || r == .master ? "" : "  •")) { hueRange = r }
+                                Button(r.label.loc + (hs.shift(r).isZero || r == .master ? "" : "  •")) { hueRange = r }
                             }
                         }
                         .frame(width: 150)
@@ -726,7 +726,7 @@ struct InspectorView: View {
                                                                 remove: { effect(ids) { $0.greenScreen = nil } }),
                              accessory: AnyView(CaptionEye(on: k.on) { effect(ids) { $0.greenScreen?.on.toggle() } })) {
                 Group {
-                    titleRow("Screen", icon: "rectangle.inset.filled") {
+                    titleRow(NSLocalizedString("greenscreen.screen", value: "Screen", comment: "Green Screen: the colour to take out"), icon: "rectangle.inset.filled") {
                         Segments(options: ["Green", "Blue"], selected: k.blue ? 1 : 0) { i in effect(ids) { $0.greenScreen?.blue = i == 1 } }
                             .frame(width: 150)
                     }
@@ -1096,7 +1096,7 @@ struct InspectorView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(label.loc)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: 52, alignment: .leading)
@@ -1104,7 +1104,7 @@ struct InspectorView: View {
                 Button("None") { model.setTransitions(into: ids) { $0 = nil } }
                 Divider()
                 ForEach(TransitionKind.allCases, id: \.self) { kind in
-                    Button(kind.label) {
+                    Button(kind.label.loc) {
                         // The first's length for all, or each keeps its own if it has one.
                         let length = t?.duration
                         model.setTransitions(into: ids) { tr in
@@ -1147,8 +1147,8 @@ struct InspectorView: View {
                     .padding(.leading, 26)
             }
             if cuts.count == 1, actual < t.duration - 0.01 {
-                Text(actual > 0 ? String(format: "Shortened to %.2fs: no more media beyond the cut.", actual)
-                                : "Needs media beyond the cut to blend; try Dip to Black.")
+                Text(actual > 0 ? String(format: "Shortened to %.2fs: no more media beyond the cut.".loc, actual)
+                                : "Needs media beyond the cut to blend; try Dip to Black.".loc)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textFaint)
                     .padding(.leading, 26)
@@ -1277,7 +1277,7 @@ struct InspectorView: View {
                     Button("None") { once { $0.look = nil; $0.lookIsLog = nil } }
                     Divider()
                     ForEach(BuiltInLook.all, id: \.name) { item in
-                        Button(item.name) { once { $0.look = item.name; $0.lookIsLog = nil } }
+                        Button(item.name.loc) { once { $0.look = item.name; $0.lookIsLog = nil } }
                     }
                     Divider()
                     // A .cube loaded onto Apple Log footage is most likely made for Log.
@@ -1305,10 +1305,10 @@ struct InspectorView: View {
     private func chooseCube() -> String? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
-        panel.prompt = "Load"
+        panel.prompt = String(localized: "Load")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard GradeBaker.cubeFile(url.path) != nil else {
-            model.importError = "“\(url.lastPathComponent)” isn't a 3D .cube LUT this app can read."
+            model.importError = String(localized: "“\(url.lastPathComponent)” isn't a 3D .cube LUT this app can read.")
             return nil
         }
         return url.path
@@ -1446,7 +1446,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(label.loc)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
             Spacer(minLength: 8)
@@ -1460,7 +1460,7 @@ struct InspectorView: View {
             RowIconView(icon: .symbol(icon))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(label.loc)
                 .font(.system(size: 11.5))
                 .foregroundStyle(dim ? Theme.textFaint : Theme.text)
             Spacer()
@@ -1616,7 +1616,7 @@ private struct InspectorSection<Content: View>: View {
                             .font(.system(size: 7.5, weight: .bold))
                             .rotationEffect(.degrees(collapsed ? 0 : 90))
                             .frame(width: 8)
-                        Text(title.uppercased())
+                        Text(title.loc.uppercased())
                             .font(Theme.label())
                             .kerning(1.6)
                             // Always whole, however much the eye and the rest of the row take.
@@ -1688,8 +1688,8 @@ private struct SectionActions: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { hoveringTrash = $0 }
-                .accessibilityLabel("Remove \(title)")
-                .help("Remove \(title)")
+                .accessibilityLabel("Remove \(title.loc)")
+                .help("Remove \(title.loc)")
             }
             options
         }
@@ -1703,8 +1703,8 @@ private struct SectionActions: View {
     private var options: some View {
         Menu {
             if menu.copyable {
-                Button("Copy \(title)") { menu.copy?() }.disabled(menu.copy == nil)
-                Button("Paste \(title)") { InspectorSectionState.discardFocus(); menu.paste?() }.disabled(menu.paste == nil)
+                Button("Copy \(title.loc)") { menu.copy?() }.disabled(menu.copy == nil)
+                Button("Paste \(title.loc)") { InspectorSectionState.discardFocus(); menu.paste?() }.disabled(menu.paste == nil)
                 if menu.resettable || menu.remove != nil { Divider() }
             }
             if menu.resettable { Button("Reset") { InspectorSectionState.discardFocus(); menu.reset?() }.disabled(menu.reset == nil) }
@@ -1722,7 +1722,7 @@ private struct SectionActions: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .onHover { hovering = $0 }
-        .help("\(title) options")
+        .help("\(title.loc) options")
     }
 }
 
@@ -1734,7 +1734,7 @@ private struct TextLink: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(title.loc)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(hovering ? Theme.accent : Theme.textDim)
                 .contentShape(Rectangle())
@@ -1859,7 +1859,7 @@ private struct ParamRow: View {
             RowIconView(icon: icon)
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 18)
-            Text(label)
+            Text(label.loc)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.text)
                 .frame(width: labelWidth, alignment: .leading)
@@ -1968,7 +1968,7 @@ struct CurveMenu: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(selection.label)
+        .help(selection.label.loc)
     }
 
     /// A native menu, so each item can show its curve beside the name; the current one is ticked
@@ -1990,7 +1990,7 @@ struct CurveMenu: View {
             attachment.image = glyph(curve, rising: rising, color: .labelColor)
             attachment.bounds = CGRect(x: 0, y: -2, width: 22, height: 13)
             let title = NSMutableAttributedString(attachment: attachment)
-            title.append(NSAttributedString(string: "   " + curve.label, attributes: [.font: NSFont.menuFont(ofSize: 0)]))
+            title.append(NSAttributedString(string: "   " + curve.label.loc, attributes: [.font: NSFont.menuFont(ofSize: 0)]))
             item.attributedTitle = title
             if curve == selection { current = item }
             menu.addItem(item)
@@ -2369,7 +2369,7 @@ private struct Segments: View {
 
         var body: some View {
             Button(action: action) {
-                Text(title)
+                Text(title.loc)
                     .font(.system(size: 11, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Theme.text : (hovering ? Theme.text : Theme.textDim))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2398,7 +2398,7 @@ struct MenuField<Content: View>: View {
                 if let symbol {
                     Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
                 }
-                Text(label).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                Text(label.loc).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Theme.textDim)
             }
@@ -2430,7 +2430,7 @@ private struct BlendModePicker: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 8) {
-                Text(mode.label).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(mode.label.loc).font(.system(size: 11.5)).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Theme.textDim)
             }
@@ -2457,7 +2457,7 @@ private struct BlendModePicker: View {
         for (g, group) in BlendMode.groups.enumerated() {
             if g > 0 { menu.addItem(.separator()) }
             for m in group {
-                let item = NSMenuItem(title: m.label, action: #selector(BlendMenuTracker.pick(_:)), keyEquivalent: "")
+                let item = NSMenuItem(title: m.label.loc, action: #selector(BlendMenuTracker.pick(_:)), keyEquivalent: "")
                 item.target = tracker
                 item.representedObject = m.rawValue
                 item.state = m == mode ? .on : .off
@@ -2520,7 +2520,7 @@ private struct FontPicker: View {
     var body: some View {
         Button { open = true } label: {
             HStack(spacing: 8) {
-                Text(selection.isEmpty ? "System" : selection)
+                Text(selection.isEmpty ? "System".loc : selection)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -2605,7 +2605,7 @@ private struct FontRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(family.isEmpty ? "System" : family)
+                Text(family.isEmpty ? "System".loc : family)
                     .font(family.isEmpty ? .system(size: 14) : .custom(family, size: 14))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -2770,15 +2770,15 @@ private struct ColorWheel: View {
                 onChange(WheelPoint())
                 onEnd()
             })
-            .help("Drag to tint \(title.lowercased()). Double-click to reset.")
+            .help("Drag to tint \(title.loc.lowercased()). Double-click to reset.")
             LevelLine(level: level, dragging: $levelDragging, onChange: onLevel, onEnd: onEnd)
                 .padding(.top, 3)
-                .help("Drag to brighten or darken the \(title.lowercased()). Double-click to reset.")
+                .help("Drag to brighten or darken the \(title.loc.lowercased()). Double-click to reset.")
             // The level beside the name once it's moved (and while it's being dragged), so a neutral grade stays
             // quiet. Its own fixed width, wide enough for "-100": the name moves once when it appears, and stays
             // put as the digits change.
             HStack(spacing: 4) {
-                Text(title)
+                Text(title.loc)
                     .font(.system(size: 11.5))
                     .foregroundStyle(active || level != 0 ? Theme.text : Theme.textDim)
                 if level != 0 || levelDragging {
@@ -2868,7 +2868,7 @@ private struct RampButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help ?? (on ? "Remove the speed ramp" : "Speed ramp: ease into and out of the speed"))
+        .help((help ?? (on ? "Remove the speed ramp" : "Speed ramp: ease into and out of the speed")).loc)
     }
 }
 
@@ -3897,7 +3897,7 @@ private struct ShapeLabels<M: Hashable>: View {
         HStack(spacing: 1.5) {
             ForEach(options, id: \.0) { value, label, help in
                 Button { pick(value) } label: {
-                    Text(label)
+                    Text(label.loc)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.text.opacity(picked == value ? 1 : 0.55))
                         .padding(.horizontal, 6)
@@ -3906,7 +3906,7 @@ private struct ShapeLabels<M: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(help)
+                .help(help.loc)
             }
         }
         .padding(1.5)
